@@ -18,6 +18,10 @@ import com.github.andrew0030.pandora_core.modules.instancer.renderers.instancing
 import com.github.andrew0030.pandora_core.modules.instancer.state.PaCoShaderStateShard;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.github.andrew0030.pandora_core.client.render.obj.ObjModel;
+import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -56,27 +60,58 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
         }
     };
 
+	@Override
+	public boolean shouldRender(ChessPieceFigureBlockEntity object, Vec3 cameraPos) {
+		// Port: figures on a Sable sub-level (a Create Aeronautics ship) are drawn by FigureSubLevelRenderer instead.
+		return !SubLevels.isOnSubLevel(object) && super.shouldRender(object, cameraPos);
+	}
+
+	private PoseStack directStack;
+	private VertexConsumer directBuffer;
+	private int directLight, directOverlay;
+
+	/** Port: draws the figure without instancing into a block entity renderer's buffer; the pose stack is at the block corner. */
+	public void renderDirect(ChessPieceFigureBlockEntity figure, float pct, PoseStack stack, MultiBufferSource buffers, int light, int overlay) {
+		if (figure.getLevel() == null || DrawScreenHelper.CHESS_PIECE_MODEL.getCollectiveVBO() == null) return;
+		directStack = stack;
+		directBuffer = buffers.getBuffer(RenderType.entitySolid(ShaderCompatTexture.SHADER_COMPAT_WHITE));
+		directLight = light;
+		directOverlay = overlay;
+		try {
+			BlockPos pos = figure.getBlockPos();
+			Matrix4f at = stack.last().pose();
+			draw(figure.getLevel(), figure, pos, null, pct, new Vec3(pos.getX() - at.m30(), pos.getY() - at.m31(), pos.getZ() - at.m32()));
+		} finally {
+			directStack = null;
+			directBuffer = null;
+		}
+	}
+
     @Override
     public void render(PacoInstancingLevel ilevel, ChessPieceFigureBlockEntity blockEntity, BlockPos pos, BatchData batchData, float pct, Vec3 camera) {
+		draw((Level) ilevel, blockEntity, pos, batchData, pct, camera);
+	}
+
+	private void draw(Level level, ChessPieceFigureBlockEntity blockEntity, BlockPos pos, BatchData batchData, float pct, Vec3 camera) {
 	    BasePiece.PieceModelSet set = BasePiece.PieceModelSet.get(blockEntity.getPieceSet());
 	    if (set == null) return;
 	    BasePiece.PieceType piece = BasePiece.PieceType.get(blockEntity.getPieceType());
 	    if (piece == null) return; // 0 until the server has picked a type
+	    int lod;
 	    // Port: detail level from on-screen size. A figure is ~1.6 model units tall at 5/16 block per unit, times its scale.
 	    double dx = pos.getX() + 0.5 - camera.x, dy = pos.getY() + 0.5 - camera.y, dz = pos.getZ() + 0.5 - camera.z;
 	    double height = 1.6 * 0.3125 * (blockEntity.hasLevel() ? blockEntity.getPieceScale() : 1);
 	    CollectiveBufferBuilder.MeshRange pawnBuffer = DrawScreenHelper.getBuffer(
 			    set,
 			    piece,
-			    PieceLod.select(dx * dx + dy * dy + dz * dz, height)
+			    lod = PieceLod.select(dx * dx + dy * dy + dz * dz, height)
 	    );
 	    // prevent the world from catching on fire
 	    if (pawnBuffer == null)
 		    return;
 	    
-	    Level level = (Level) ilevel;
+	    if (directStack != null) camera = new Vec3(pos.getX(), pos.getY(), pos.getZ());
 		
-        CollectiveDrawData data = batchData.buildBatch(STANDARD_KEY);
 
         int rotation = 0;
         if (blockEntity.hasLevel()) {
@@ -87,8 +122,8 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
         }
 
         Matrix4f matrix3f = this.matrix.identity(); // Port: reused, not allocated per figure per frame
-		matrix3f.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
-        matrix3f.translate(pos.getX() + 8 * 0.0625F, pos.getY() + 2 * 0.0625F, pos.getZ() + 8 * 0.0625F);
+		// Port: worked out in doubles; two float steps lose precision far from the origin (Sable sub-levels).
+        matrix3f.translate((float) (pos.getX() - camera.x + 0.5), (float) (pos.getY() - camera.y + 0.125), (float) (pos.getZ() - camera.z + 0.5));
 
         Quaternionf rotationQuat = this.quat.rotationY((float) Math.toRadians(-rotation * 22.5F));
         if (blockEntity.getRotateChessPieceFigure())
@@ -118,6 +153,17 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
 			blue = color.getBlue() / 255f;
 		}
 
+        if (directStack != null) {
+            ObjModel model = DrawScreenHelper.CHESS_PIECE_MODEL.getModel(set, piece, lod);
+            if (model == null) return;
+            directStack.pushPose();
+            directStack.mulPose(matrix3f);
+            model.renderAsQuads(directStack, directBuffer, red, green, blue, directLight, directOverlay);
+            directStack.popPose();
+            return;
+        }
+
+        CollectiveDrawData data = batchData.buildBatch(STANDARD_KEY);
         data.writeMesh(pawnBuffer);
         data.ensureInstance();
         data.activateData();

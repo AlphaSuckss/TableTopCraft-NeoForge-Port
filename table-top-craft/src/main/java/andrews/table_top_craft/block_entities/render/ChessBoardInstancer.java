@@ -158,10 +158,42 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	private static final int numTypes = BasePiece.PieceType.values().length;
 	private final InstanceData[] dCache = new InstanceData[numTypes];
 	
+	/** Port: set while drawing straight into a vertex buffer, for boards on a ship (see SubLevels). */
+	private PoseStack directStack;
+	private com.mojang.blaze3d.vertex.VertexConsumer directBuffer;
+	private int directLight, directOverlay;
+
+	/**
+	 * Port: draws the pieces of a board without instancing, into the buffer of a block entity renderer whose pose stack
+	 * is at the board's block corner. Used for boards on a Sable sub-level, whose renderer moves them with the ship.
+	 */
+	public void renderDirect(ChessBlockEntity board, float pct, PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
+		if (board.getLevel() == null || DrawScreenHelper.CHESS_PIECE_MODEL.getCollectiveVBO() == null) return;
+		directStack = stack;
+		directBuffer = buffers.getBuffer(RenderType.entitySolid(ShaderCompatTexture.SHADER_COMPAT_WHITE));
+		directLight = light;
+		directOverlay = overlay;
+		try {
+			BlockPos pos = board.getBlockPos();
+			// The detail level comes from how far the board is on screen, which the pose stack already knows.
+			Matrix4f at = stack.last().pose();
+			Vec3 camera = new Vec3(pos.getX() - at.m30(), pos.getY() - at.m31(), pos.getZ() - at.m32());
+			draw(board.getLevel(), board, pos, null, pct, camera);
+		} finally {
+			directStack = null;
+			directBuffer = null;
+		}
+	}
+
 	@Override
     public void render(PacoInstancingLevel ilevel, ChessBlockEntity tileEntityIn, BlockPos pos, BatchData batchData, float pct, Vec3 vec3) {
+		draw((Level) ilevel, tileEntityIn, pos, batchData, pct, vec3);
+	}
+
+	private void draw(Level level, ChessBlockEntity tileEntityIn, BlockPos pos, BatchData batchData, float pct, Vec3 vec3) {
         Board board = tileEntityIn.getBoard();
         if (board == null) return;
+		boolean direct = directStack != null;
 		
 		InstanceData[] dCache = this.dCache;
 		java.util.Arrays.fill(dCache, null);
@@ -172,7 +204,6 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	    double dx = pos.getX() + 0.5 - vec3.x, dy = pos.getY() + 0.9 - vec3.y, dz = pos.getZ() + 0.5 - vec3.z;
 	    lod = PieceLod.select(dx * dx + dy * dy + dz * dz, PIECE_HEIGHT);
 
-		Level level = (Level) ilevel;
 		recording = null; // in case an earlier call threw while recording
 	    
 	    GhostModel ghostModel = getInstance().ghostModel;
@@ -181,8 +212,8 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	    rootAtRest = root.x == 0 && root.y == 0 && root.z == 0 && root.xRot == 0 && root.yRot == 0 && root.zRot == 0
 			    && root.xScale == 1 && root.yScale == 1 && root.zScale == 1;
 		
-        CollectiveDrawData batchDataStandard = batchData.buildBatch(ChessFigureInstancer.STANDARD_KEY);
-        CollectiveDrawData batchDataLine = batchData.buildBatch(LINE_KEY);
+        CollectiveDrawData batchDataStandard = direct ? null : batchData.buildBatch(ChessFigureInstancer.STANDARD_KEY);
+        CollectiveDrawData batchDataLine = direct ? null : batchData.buildBatch(LINE_KEY);
 
         boolean isWhiteInCheckmate = tileEntityIn.isWhiteCheckMate();
         boolean isBlackInCheckmate = tileEntityIn.isBlackCheckMate();
@@ -201,7 +232,7 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 		boolean still = rootAtRest && atRest(ghostModel.selected) && atRest(ghostModel.moved) && atRest(ghostModel.affected)
 				&& tileEntityIn.moveState == null && !isWhiteInCheckmate && !isBlackInCheckmate
 				&& !(tileEntityIn.getSourceTile() != null && tileEntityIn.getHumanMovedPiece() != null);
-		if (still) {
+		if (still && !direct) {
 			int taken = tileEntityIn.getMoveLog().size();
 			if (tileEntityIn.pieceRenderCache instanceof PieceCache cache && cache.matches(board, facing, taken)) {
 				// Light changes on game ticks, so a still board looks it up once per tick, not twice per frame.
@@ -216,13 +247,14 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 			vec3 = new Vec3(pos.getX(), pos.getY(), pos.getZ());
 		}
 
-		int lightmapCoord = packLight(level, pos);
-		poseStack.translate(-vec3.x, -vec3.y, -vec3.z);
-
+		int lightmapCoord = direct ? directLight : packLight(level, pos);
+		if (direct) vec3 = new Vec3(pos.getX(), pos.getY(), pos.getZ());
+		// Port: one translation worked out in doubles. Two float steps (camera, then block) lose up to a few blocks
+		// far from the origin, such as on a Sable sub-level about 20 million blocks out.
         poseStack.translate(
-				pos.getX() + 0.5D,
-		        pos.getY() + 0.9D,
-		        pos.getZ() + 0.5D
+				pos.getX() - vec3.x + 0.5D,
+		        pos.getY() - vec3.y + 0.9D,
+		        pos.getZ() - vec3.z + 0.5D
         );
         poseStack.scale(1.0F, -1.0F, -1.0F);
         switch (facing) {
@@ -315,6 +347,11 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
                                 batchDataStandard, lightmapCoord, dCache
                         );
 
+                        if (direct) {
+                            pose.set(cpyPose);
+                            norm.set(cpyNorm);
+                            continue; // no wireframe outline without instancing; the changed colour still shows it
+                        }
                         pose.scale(1.001F, 1.001F, 1.001F);
                         float whiteLines = brightnessW * 0.5F / 255F;
                         float blackLines = brightnessB * 0.5F / 255F;
@@ -517,6 +554,16 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
             recording.add(pieceType, pieceColor.isWhite(), pose);
             return;
         }
+        if (directStack != null) {
+            com.github.andrew0030.pandora_core.client.render.obj.ObjModel model = DrawScreenHelper.CHESS_PIECE_MODEL.getModel(pieceSet, pieceType, lod);
+            if (model == null) return;
+            directStack.pushPose();
+            directStack.mulPose(pose);
+            if (pieceColor.isWhite()) model.renderAsQuads(directStack, directBuffer, wR, wG, wB, directLight, directOverlay);
+            else model.renderAsQuads(directStack, directBuffer, bR, bG, bB, directLight, directOverlay);
+            directStack.popPose();
+            return;
+        }
         CollectiveBufferBuilder.MeshRange range = DrawScreenHelper.getBuffer(
                 pieceSet, pieceType, lod
         );
@@ -568,6 +615,9 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	@Override
 	public boolean shouldRender(ChessBlockEntity object, Vec3 pCameraPos) {
 		if (object.getBoard() == null)
+			return false;
+		// Port: boards on a Sable sub-level (a Create Aeronautics ship) are drawn by ChessTileEntityRenderer instead.
+		if (SubLevels.isOnSubLevel(object))
 			return false;
 		return super.shouldRender(object, pCameraPos);
 	}

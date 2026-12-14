@@ -21,6 +21,9 @@ neoForge {
             client()
             gameDirectory = project.file('run/client')
             programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', '127.0.0.1:25641')
+            // -Pwindow=1920x1080 opens the dev client at that size.
+            def window = project.findProperty('window')?.toString()?.split('x')
+            if (window?.length == 2) programArguments.addAll('--width', window[0], '--height', window[1])
         }
         server {
             server()
@@ -50,11 +53,15 @@ dependencies {
 
     // Dev runs: the libraries Pandora Core relocates into its jar, unrelocated here.
     additionalRuntimeClasspath "net.objecthunter:exp4j:${exp4j_version}"
-    additionalRuntimeClasspath "io.github.ocelot:glsl-processor:${glsl_processor_version}"
+    // Veil (inside Sable, -Ptest_mods=aero) brings the same glsl-processor as a mod library; two copies stop the game.
+    if (!(project.findProperty('test_mods')?.toString()?.contains('aero')))
+        additionalRuntimeClasspath "io.github.ocelot:glsl-processor:${glsl_processor_version}"
     additionalRuntimeClasspath files(rootProject.file('libs/glsl_parser-1.0.jar'))
 
     compileOnly "maven.modrinth:iris:${iris_version}"
     compileOnly "net.caffeinemc:sodium-neoforge-mod:${sodium_version}"
+    // Sable (Create Aeronautics' ships) ships this API itself; it is only called when Sable is loaded.
+    compileOnly "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:${sable_companion_version}"
 }
 
 // -Ptest_mods=iris (Sodium + Iris), iris,euphoria (+ Euphoria Patches for Complementary) or nothing: the mods the dev
@@ -62,20 +69,34 @@ dependencies {
 def testModCoords = [
         iris    : ["maven.modrinth:iris:${iris_version}", "maven.modrinth:sodium:${sodium_full_version}"],
         euphoria: ["maven.modrinth:euphoria-patches:${euphoria_version}"],
+        // Create Aeronautics and what it needs. These also run on the server.
+        aero    : ["maven.modrinth:create:${create_version}", "maven.modrinth:sable:${sable_version}", "maven.modrinth:create-aeronautics:${aeronautics_version}"],
 ]
+def serverSideTestMods = ['aero'] as Set
+// -Ptest_mods=iris,euphoria,aero picks the mods for the dev client; the dev server gets the ones that run there.
 def wanted = (project.findProperty('test_mods')?.toString()?.split(',')?.collect { it.trim() } ?: []) as Set
-configurations { clientTestMods { transitive = false } }
-dependencies { testModCoords.findAll { wanted.contains(it.key) }.each { _, coords -> coords.each { clientTestMods it } } }
-def copyTestMods = tasks.register('copyClientTestMods') {
-    // Not a Sync: Gradle skips a Sync with nothing to copy, which would leave the last run's mods in place.
-    def mods = configurations.clientTestMods
-    outputs.upToDateWhen { false }
-    doLast {
-        delete fileTree('run/client/mods') { include '*.jar' }
-        copy { from mods; into 'run/client/mods' }
+configurations {
+    clientTestMods { transitive = false }
+    serverTestMods { transitive = false }
+}
+dependencies {
+    testModCoords.findAll { wanted.contains(it.key) }.each { _, coords -> coords.each { clientTestMods it } }
+    testModCoords.findAll { wanted.contains(it.key) && serverSideTestMods.contains(it.key) }.each { _, coords -> coords.each { serverTestMods it } }
+}
+def testModsTask = { String name, Configuration mods, String dir ->
+    tasks.register(name) {
+        // Not a Sync: Gradle skips a Sync with nothing to copy, which would leave the last run's mods in place.
+        outputs.upToDateWhen { false }
+        doLast {
+            delete fileTree(dir) { include '*.jar' }
+            copy { from mods; into dir }
+        }
     }
 }
+def copyTestMods = testModsTask('copyClientTestMods', configurations.clientTestMods, 'run/client/mods')
+def copyServerTestMods = testModsTask('copyServerTestMods', configurations.serverTestMods, 'run/server/mods')
 tasks.matching { it.name == 'runClient' }.configureEach { dependsOn copyTestMods }
+tasks.matching { it.name == 'runServer' }.configureEach { dependsOn copyServerTestMods }
 
 var modProperties = [
         minecraft_version_range: minecraft_version_range,

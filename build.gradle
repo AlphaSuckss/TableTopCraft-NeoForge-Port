@@ -9,6 +9,7 @@ subprojects {
         maven { name = 'BlameJared'; url = 'https://maven.blamejared.com' } // glsl-processor
         maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
         maven { name = 'CaffeineMC'; url = 'https://maven.caffeinemc.net/releases'; content { includeGroup 'net.caffeinemc' } }
+        maven { name = 'RyanHCode'; url = 'https://maven.ryanhcode.dev/releases'; content { includeGroup 'dev.ryanhcode.sable-companion' } } // Sable Companion (MIT)
     }
 
     tasks.withType(JavaCompile).configureEach {

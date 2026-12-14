@@ -39,8 +39,22 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-public class ChessBlockEntity extends AnimatedBlockEntity
+public class ChessBlockEntity extends AnimatedBlockEntity implements andrews.table_top_craft.util.SubLevels.Cached
 {
+	private byte subLevelState; // Port: see SubLevels
+
+	@Override
+	public byte tableTopCraft$subLevelState()
+	{
+		return subLevelState;
+	}
+
+	@Override
+	public void tableTopCraft$setSubLevelState(byte state)
+	{
+		subLevelState = state;
+	}
+
 	public final List<AdvancedAnimationState> lingeringStates = new ArrayList<>();
 	public final AdvancedAnimationState selectedPieceState = new AdvancedAnimationState(new AtomicReference<>());
 	public AdvancedAnimationState moveState;
