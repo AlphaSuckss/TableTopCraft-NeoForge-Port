@@ -16,8 +16,22 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Random;
 
-public class ChessPieceFigureBlockEntity extends BlockEntity
+public class ChessPieceFigureBlockEntity extends BlockEntity implements andrews.table_top_craft.util.SubLevels.Cached
 {
+	private byte subLevelState; // Port: see SubLevels
+
+	@Override
+	public byte tableTopCraft$subLevelState()
+	{
+		return subLevelState;
+	}
+
+	@Override
+	public void tableTopCraft$setSubLevelState(byte state)
+	{
+		subLevelState = state;
+	}
+
     private final Random rand = new Random();
     private int pieceType;
     private boolean rotateChessPieceFigure;

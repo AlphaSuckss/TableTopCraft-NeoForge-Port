@@ -5,8 +5,9 @@ import math, subprocess, sys, time, os
 sys.path.insert(0, os.path.dirname(__file__))
 from rcon import run
 
-BOARD = (0, -60, 0)
-EYE = (0.5, -60 + 1.62, 2.4)  # feet on the ground, south of the board
+# TTC_BOARD=x,y,z moves the board, e.g. to where a Create Aeronautics ship carries it.
+BOARD = tuple(map(float, os.environ['TTC_BOARD'].split(','))) if os.environ.get('TTC_BOARD') else (0, -60, 0)
+EYE = (BOARD[0] + 0.5, BOARD[1] + 1.62, BOARD[2] + 2.4)  # feet on the ground, south of the board
 TOP = 12 / 16
 
 

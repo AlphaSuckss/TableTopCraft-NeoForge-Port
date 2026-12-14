@@ -1,6 +1,7 @@
 package andrews.table_top_craft.util.instancing;
 
 import com.github.andrew0030.pandora_core.modules.instancer.state.PaCoRenderState;
+import andrews.table_top_craft.config.TTCClientConfig;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
@@ -16,9 +17,12 @@ import net.neoforged.api.distmarker.OnlyIn;
 @OnlyIn(Dist.CLIENT)
 public final class PieceLod {
     public static final int LEVELS = 3;
-    /** Pieces at least this many pixels tall use the full model. */
-    private static final double FULL_PX = 28;
-    /** Pieces at least this many pixels tall use level 1; smaller ones level 2. */
+    /** Pieces at least this many pixels tall use the full model (a board piece: about 11 blocks away at 1080p). */
+    private static final double FULL_PX = 12;
+    /**
+     * Pieces at least this many pixels tall use level 1; smaller ones level 2 (about 13 blocks at 1080p). Level 1 has
+     * thin parts that flicker as light streaks when a piece is only a few pixels tall, so it stops here.
+     */
     private static final double MEDIUM_PX = 10;
     /** The shadow map picks as if pieces were this much smaller on screen. */
     private static final double SHADOW_SCALE = 0.5;
@@ -34,6 +38,7 @@ public final class PieceLod {
      * @param worldHeight roughly how tall the piece is, in blocks
      */
     public static int select(double distSq, double worldHeight) {
+        if (TTCClientConfig.fullDetail()) return 0;
         Minecraft mc = Minecraft.getInstance();
         // Pixels per block at distance 1: half the window height times the projection's y scale (1 / tan(fov / 2)).
         // Read from the scene projection, so sprinting, spyglasses and zoom mods count; the shadow pass has its own

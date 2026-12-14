@@ -81,6 +81,8 @@ public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEn
 		INSTANCE = this;
 	}
 
+	private ChessBoardInstancer directPieces;
+
 	public static ChessTileEntityRenderer getInstance() {
 		return INSTANCE;
 	}
@@ -93,6 +95,13 @@ public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEn
 	@Override
 	public void render(ChessBlockEntity tileEntityIn, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn)
 	{
+		// Port: the instanced renderer cannot follow a Sable sub-level (a Create Aeronautics ship), so pieces there are drawn here.
+		if (SubLevels.isOnSubLevel(tileEntityIn))
+		{
+			if (directPieces == null)
+				directPieces = new ChessBoardInstancer(andrews.table_top_craft.util.instancing.InstanceFormats.TRANSFORM_COLOR_LIGHTMAP, null);
+			directPieces.renderDirect(tileEntityIn, partialTicks, poseStack, bufferIn, combinedLightIn, combinedOverlayIn);
+		}
 		boolean customPlate = tileEntityIn.getUseCustomPlate();
 		boolean showTileInfo = tileEntityIn.getShouldShowTileInfo();
 		boolean showCurrMoves = tileEntityIn.getShowAvailableMoves();

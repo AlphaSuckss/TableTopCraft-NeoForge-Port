@@ -24,6 +24,8 @@ public class ChessPieceModels {
 	//    private static final HashMap<Pair<PieceType, PieceModelSet>, CollectiveBufferBuilder.MeshRange> RANGES = new HashMap<>();
 	/** Port: [lod][set][type]. Level 0 is the model as made; 1 and 2 are simplified copies made at load, see PieceLod. */
 	private static final CollectiveBufferBuilder.MeshRange[][][] RANGES = new CollectiveBufferBuilder.MeshRange[PieceLod.LEVELS][PieceModelSet.values().length][PieceType.values().length];
+	/** Port: the same meshes kept as models, for block entities drawn without instancing (see SubLevels). */
+	private static final ObjModel[][][] MODELS = new ObjModel[PieceLod.LEVELS][PieceModelSet.values().length][PieceType.values().length];
 	private static final float[] LOD_RATIOS = {1F, 0.35F, 0.2F};
 	private static final int[] LOD_MIN_TRIANGLES = {0, 24, 16};
 	
@@ -46,15 +48,18 @@ public class ChessPieceModels {
 				String path = toLoad.getFirst().pathFor(toLoad.getSecond());
 				toLoad.getThird().render(new PoseStack(), multidrawBuffer, 15728640);
 				RANGES[0][set][type] = multidrawBuffer.endMesh(path);
+				MODELS[0][set][type] = toLoad.getThird();
 				for (int lod = 1; lod < PieceLod.LEVELS; lod++) {
 					ObjModel simple = toLoad.getFirst() == PieceModelSet.THEORETICAL_MIN_LOD ? toLoad.getThird()
 							: MeshSimplifier.simplify(toLoad.getThird(), LOD_RATIOS[lod], LOD_MIN_TRIANGLES[lod]);
 					if (simple == toLoad.getThird() && lod > 0) {
 						RANGES[lod][set][type] = RANGES[lod - 1][set][type];
+						MODELS[lod][set][type] = MODELS[lod - 1][set][type];
 						continue;
 					}
 					simple.render(new PoseStack(), multidrawBuffer, 15728640);
 					RANGES[lod][set][type] = multidrawBuffer.endMesh(path + "#lod" + lod);
+					MODELS[lod][set][type] = simple;
 				}
 			}
 		}
@@ -81,6 +86,10 @@ public class ChessPieceModels {
 		return RANGES[lod][set.ordinal()][type.ordinal()];
 	}
 	
+	public ObjModel getModel(PieceModelSet set, PieceType type, int lod) {
+		return MODELS[lod][set.ordinal()][type.ordinal()];
+	}
+
 	public CollectiveVBO getCollectiveVBO() {
 		return collectiveVBO;
 	}

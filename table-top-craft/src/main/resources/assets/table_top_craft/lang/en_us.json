@@ -289,5 +289,10 @@
 	"advancements.table_top_craft.connect_four_victory_move.title": "Grid Strategist",
 	"advancements.table_top_craft.connect_four_victory_move.description": "Win a Game of Connect Four",
 	"advancements.table_top_craft.chess_timer.title": "Under Time Pressure",
-	"advancements.table_top_craft.chess_timer.description": "Acquire a Chess Timer"
+	"advancements.table_top_craft.chess_timer.description": "Acquire a Chess Timer",
+	"table_top_craft.configuration.title": "Table Top Craft Settings",
+	"table_top_craft.configuration.section.table.top.craft.client.toml": "Client Settings",
+	"table_top_craft.configuration.section.table.top.craft.client.toml.title": "Client Settings",
+	"table_top_craft.configuration.pieceDetail": "Piece Detail",
+	"table_top_craft.configuration.pieceDetail.tooltip": "BALANCED: far pieces use simpler meshes (faster with many boards and shader packs). FULL: always the full model."
 }

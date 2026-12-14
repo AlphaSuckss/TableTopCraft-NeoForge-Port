@@ -30,6 +30,8 @@ public class TTCBlockEntities
     {
         BlockEntityRenderers.register(CHESS.get(), ChessTileEntityRenderer::new);
 //        BlockEntityRenderers.register(CHESS_PIECE_FIGURE.get(), ChessPieceFigureTileEntityRenderer::new);
+        // Port: only draws figures on Create Aeronautics ships; everywhere else they are instanced.
+        BlockEntityRenderers.register(CHESS_PIECE_FIGURE.get(), andrews.table_top_craft.block_entities.render.FigureSubLevelRenderer::new);
         BlockEntityRenderers.register(TIC_TAC_TOE.get(), TicTacToeBlockEntityRenderer::new);
         BlockEntityRenderers.register(CHESS_TIMER.get(), ChessTimerBlockEntityRenderer::new);
         BlockEntityRenderers.register(CONNECT_FOUR.get(), ConnectFourBlockEntityRenderer::new);

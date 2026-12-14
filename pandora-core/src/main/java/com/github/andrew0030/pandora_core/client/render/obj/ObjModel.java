@@ -112,6 +112,38 @@ public record ObjModel(Vector3f[] v, Vec2[] vt, Vector3f[] vn, Face[] faces) {
         }
     }
 
+    /**
+     * Port addition: draws the model into a quad buffer (the usual entity and block render types), each triangle as a
+     * quad with its last corner repeated, tinted and with the given light and overlay.
+     */
+    public void renderAsQuads(PoseStack stack, VertexConsumer buffer, float red, float green, float blue, int packedLight, int packedOverlay) {
+        PoseStack.Pose pose = stack.last();
+        for (Face face : faces) {
+            quadVertex(pose, buffer, face.v1, face.vt1, face.vn1, red, green, blue, packedLight, packedOverlay);
+            quadVertex(pose, buffer, face.v2, face.vt2, face.vn2, red, green, blue, packedLight, packedOverlay);
+            quadVertex(pose, buffer, face.v3, face.vt3, face.vn3, red, green, blue, packedLight, packedOverlay);
+            quadVertex(pose, buffer, face.v3, face.vt3, face.vn3, red, green, blue, packedLight, packedOverlay);
+        }
+    }
+
+    private void quadVertex(PoseStack.Pose pose, VertexConsumer buffer, int vi, int ti, int ni, float r, float g, float b, int light, int overlay) {
+        Vector3f p = v[vi - 1];
+        Vec2 t = vt[ti - 1];
+        Vector3f n = vn[ni - 1];
+        pos(buffer, pose.pose(), p.x(), p.y(), p.z());
+        buffer.setColor(r, g, b, 1F);
+        buffer.setUv(t.x, 1 - t.y);
+        buffer.setOverlay(overlay);
+        buffer.setLight(light);
+        Matrix3f m = pose.normal();
+        float nx = Math.fma(m.m00(), n.x(), Math.fma(m.m10(), n.y(), m.m20() * n.z()));
+        float ny = Math.fma(m.m01(), n.x(), Math.fma(m.m11(), n.y(), m.m21() * n.z()));
+        float nz = Math.fma(m.m02(), n.x(), Math.fma(m.m12(), n.y(), m.m22() * n.z()));
+        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (len > 1e-6F) buffer.setNormal(nx / len, ny / len, nz / len);
+        else buffer.setNormal(0, 1, 0);
+    }
+
     private void addVertex(PoseStack stack, VertexConsumer buffer, float x, float y, float z, float u, float v, int packedLight, float nx, float ny, float nz) {
         addVertex(stack, buffer, x, y, z, u, v, packedLight, nx, ny, nz, 1, 1, 1);
     }
