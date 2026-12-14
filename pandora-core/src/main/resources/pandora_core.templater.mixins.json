@@ -1,0 +1,48 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.github.andrew0030.pandora_core.modules.templater.mixin",
+  "plugin": "com.github.andrew0030.pandora_core.modules.templater.MixinPluginTemplater",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "compat.IPCompat",
+    "iris.ExtendedShader_CacheShaders_CondBindMixin",
+    "iris.ExtendedShader_CacheSrcMixin",
+    "iris.IrisPipelineMixin",
+    "iris.ProgramMixin",
+    "iris.ShaderInstance_CacheSrcMixin",
+    "iris.access.CachedUniformMixin",
+    "iris.access.CustomUniformsMixin",
+    "iris.access.ExtendedProgramMixin",
+    "iris.access.ProgramSamplersMixin",
+    "iris.access.ProgramTexturesMixin",
+    "iris.access.ProgramUniformsMixin",
+    "iris.access.literally_every_dtype.FloatUMixin",
+    "iris.access.literally_every_dtype.IntUMixin",
+    "iris.access.literally_every_dtype.MatrixFFAUMixin",
+    "iris.access.literally_every_dtype.MatrixUMixin",
+    "iris.access.literally_every_dtype.Vector2IUMixin",
+    "iris.access.literally_every_dtype.Vector2UMixin",
+    "iris.access.literally_every_dtype.Vector3IUMixin",
+    "iris.access.literally_every_dtype.Vector3UMixin",
+    "iris.access.literally_every_dtype.Vector4AUMixin",
+    "iris.access.literally_every_dtype.Vector4IUMixin",
+    "iris.access.literally_every_dtype.Vector4UMixin",
+    "vanilla.GameRenderer_ReloadShaders",
+    "vanilla.ProgramMixin",
+    "vanilla.ShaderInstance_CacheShadersMixin",
+    "vanilla.ShaderInstance_CacheSrc_CondBindableMixin",
+    "vanilla.ShaderLoaderDeferenceMixin",
+    "vanilla.access.AbstractUniformMixin",
+    "vanilla.access.UniformMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
+}

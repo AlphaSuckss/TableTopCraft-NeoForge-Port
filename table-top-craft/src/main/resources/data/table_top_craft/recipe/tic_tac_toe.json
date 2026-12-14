@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CPC",
+    "PCP",
+    "CPC"
+  ],
+  "key": {
+    "C": {
+      "tag": "table_top_craft:tic_tac_toe_dyes"
+    },
+    "P": {
+      "item": "minecraft:paper"
+    }
+  },
+  "result": {
+    "id": "table_top_craft:tic_tac_toe"
+  }
+}

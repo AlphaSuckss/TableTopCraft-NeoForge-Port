@@ -1,0 +1,203 @@
+package andrews.table_top_craft.objects.blocks;
+
+import andrews.table_top_craft.util.TTCDyeColors;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.ItemInteractionResult;
+import andrews.table_top_craft.block_entities.TicTacToeBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jetbrains.annotations.Nullable;
+
+public class TicTacToeBlock extends BaseEntityBlock
+{
+    private static final VoxelShape AABB = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 0.5D, 15.0D);
+    public static final MapCodec<TicTacToeBlock> CODEC = simpleCodec(TicTacToeBlock::new);
+
+    public TicTacToeBlock()
+    {
+        this(getProperties());
+    }
+
+    public TicTacToeBlock(Properties properties)
+    {
+        super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec()
+    {
+        return CODEC;
+    }
+
+    private static Properties getProperties()
+    {
+        Properties properties = Block.Properties.of();
+        properties.mapColor(MapColor.WOOL);
+        properties.strength(0.2F);
+        properties.sound(SoundType.BIG_DRIPLEAF);
+        return properties;
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState pState, BlockGetter pLevel, BlockPos pPos, CollisionContext pContext)
+    {
+        return AABB;
+    }
+
+    @Override
+    // NeoForge port: 1.20.5 split Block#use; the old body runs per hand, as before.
+    protected ItemInteractionResult useItemOn(ItemStack heldStack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit)
+    {
+        Direction face = hit.getDirection();
+        if (face.equals(Direction.UP))
+        {
+            int tile = this.getTile(hit.getLocation());
+            int column = this.getColumn(hit.getLocation());
+
+            byte tileCoordinate = (byte) Mth.clamp((3 - tile) * 3 + column, 0, 9);
+
+
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            // We make sure the BlockEntity is a TicTacToeBlockEntity
+            if(blockEntity instanceof TicTacToeBlockEntity ticTacToeBlockEntity)
+            {
+                char[] chars = ticTacToeBlockEntity.getTicTacToeGame().replaceAll("/", "").toCharArray();
+
+                if(player.isShiftKeyDown())
+                {
+                    ticTacToeBlockEntity.setTicTacToeGame("---/---/---");
+                    ticTacToeBlockEntity.resetFrames();
+                    level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 2);
+                    ticTacToeBlockEntity.setChanged();
+                    return ItemInteractionResult.SUCCESS;
+                }
+
+                if(player.getItemInHand(hand).getItem() instanceof DyeItem dyeItem)
+                {
+                    // If there was no X or O that was clicked we cancel
+                    if(ticTacToeBlockEntity.getTicTacToeCharAt(tileCoordinate - 1) == '-')
+                        return ItemInteractionResult.CONSUME;
+                    // Otherwise, we continue normally
+                    float[] rgb = TTCDyeColors.diffuse(dyeItem.getDyeColor());
+                    int red = Mth.clamp(Math.round(255 * rgb[0]), 0, 255);
+                    int green = Mth.clamp(Math.round(255 * rgb[1]), 0, 255);
+                    int blue = Mth.clamp(Math.round(255 * rgb[2]), 0, 255);
+                    this.setProperColor(tileCoordinate - 1, ticTacToeBlockEntity, red + "/" + green + "/" + blue);
+                    // Sync the Block
+                    level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 2);
+
+                    if(!player.isCreative())
+                        player.getItemInHand(hand).shrink(1);
+                    return ItemInteractionResult.SUCCESS;
+                }
+
+                if(!ticTacToeBlockEntity.isGameOver(ticTacToeBlockEntity.getTicTacToeGame()))
+                {
+                    if (chars[tileCoordinate - 1] == '-')
+                    {
+                        chars[tileCoordinate - 1] = getEmptyTiles(chars) % 2 == 0 ? 'O' : 'X';
+                        ticTacToeBlockEntity.setTicTacToeFrameAt(0, tileCoordinate - 1);
+                    }
+
+                    chars = new char[]{chars[0], chars[1], chars[2], '/', chars[3], chars[4], chars[5], '/', chars[6], chars[7], chars[8]};
+
+                    ticTacToeBlockEntity.setTicTacToeGame(String.valueOf(chars));
+                    level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 2);
+                    ticTacToeBlockEntity.setChanged();
+                }
+            }
+        }
+        return ItemInteractionResult.SUCCESS;
+    }
+
+    private void setProperColor(int tileCoordinate, TicTacToeBlockEntity ticTacToeBlockEntity, String color)
+    {
+        if(ticTacToeBlockEntity.getTicTacToeCharAt(tileCoordinate) != '-')
+        {
+            if (ticTacToeBlockEntity.getTicTacToeCharAt(tileCoordinate) == 'O')
+            {
+                ticTacToeBlockEntity.setCircleColor(color);
+            }
+            else
+            {
+                ticTacToeBlockEntity.setCrossColor(color);
+            }
+        }
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state)
+    {
+        return new TicTacToeBlockEntity(pos, state);
+    }
+
+    // We have to do this as we use both a JSON and Java model on the same block,
+    // otherwise the block would only render one (The Java Model) so we specify both here.
+    @Override
+    public RenderShape getRenderShape(BlockState state)
+    {
+        return RenderShape.MODEL;
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> blockEntityType)
+    {
+        return (level1, pos, state1, blockEntity) -> TicTacToeBlockEntity.tick(level1, pos, state1, (TicTacToeBlockEntity) blockEntity);
+    }
+
+    private int getTile(Vec3 vec3d)
+    {
+        double value = -vec3d.x;
+        // We floor the value and subtract it from the original, that way we get rid of the block position value
+        value -= Math.floor(value);
+        // We multiply the value with 100 to make it easier to use
+        value *= 100;
+
+        return (int) (3 - Math.floor(value / 33.3D));
+    }
+
+    private int getColumn(Vec3 vec3d)
+    {
+        double value = -vec3d.z;
+        // We floor the value and subtract it from the original, that way we get rid of the block position value
+        value -= Math.floor(value);
+        // We multiply the value with 100 to make it easier to use
+        value *= 100;
+
+        return (int) (3 - Math.floor(value / 33.3D));
+    }
+
+    private int getEmptyTiles(char[] game)
+    {
+        int emptyTiles = 0;
+        for(char chars : game)
+        {
+            if(chars == '-')
+                emptyTiles++;
+        }
+        return emptyTiles;
+    }
+}

@@ -1,0 +1,67 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'com.gradleup.shadow' version '9.2.2'
+}
+
+version = "${paco_version}+neoforge-${minecraft_version}"
+group = 'com.github.andrew0030.pandora_core'
+base { archivesName = 'pandora-core-neoforge-port' }
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+    mods {
+        pandora_core { sourceSet(sourceSets.main) }
+    }
+}
+
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+
+dependencies {
+    // Bundled and relocated into the jar (see shadowJar).
+    shade "net.objecthunter:exp4j:${exp4j_version}"
+    // Its ASM dependency is left out: NeoForge already ships ASM, and a second copy breaks module resolution.
+    shade("io.github.ocelot:glsl-processor:${glsl_processor_version}") { exclude group: "org.ow2.asm" }
+    shade name: 'glsl_parser-1.0' // GiantLuigi4's slim GLSL parser (package tfc.glsl), from upstream's libs/
+
+    // Optional compat: compiled against, never required.
+    compileOnly name: 'iris-neoforge-1.8.14-beta.1+mc1.21.1'
+    compileOnly name: 'sodium-mod-0.8.15'
+
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+}
+
+var modProperties = [
+        minecraft_version_range: minecraft_version_range,
+        neo_version_range      : neo_version_range,
+        loader_version_range   : loader_version_range,
+        version                : paco_version,
+]
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties modProperties
+    expand modProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+shadowJar {
+    archiveClassifier = ''
+    configurations = [project.configurations.shade]
+    def base = 'com.github.andrew0030.pandora_core.shadowed'
+    relocate 'net.objecthunter', "${base}.objecthunter"
+    relocate 'io.github.ocelot', "${base}.github.ocelot"
+    relocate 'tfc.glsl', "${base}.tfc.glsl"
+    from(rootProject.file('LICENSE')) { rename { 'LICENSE_pandora_core' } }
+    from(rootProject.file('NOTICE')) { rename { 'NOTICE_pandora_core' } }
+}
+jar { archiveClassifier = 'slim' }
+assemble.dependsOn shadowJar

@@ -1,0 +1,376 @@
+package andrews.table_top_craft.block_entities.render;
+
+import net.minecraft.util.FastColor;
+import andrews.table_top_craft.block_entities.ChessBlockEntity;
+import andrews.table_top_craft.game_logic.chess.board.Board;
+import andrews.table_top_craft.game_logic.chess.board.BoardUtils;
+import andrews.table_top_craft.game_logic.chess.board.moves.BaseMove;
+import andrews.table_top_craft.game_logic.chess.player.MoveTransition;
+import andrews.table_top_craft.objects.blocks.ChessBlock;
+import andrews.table_top_craft.block_entities.model.chess.ChessBoardPlateModel;
+import andrews.table_top_craft.block_entities.model.chess.ChessHighlightModel;
+import andrews.table_top_craft.block_entities.model.chess.ChessTilesInfoModel;
+import andrews.table_top_craft.block_entities.model.chess.GhostModel;
+import andrews.table_top_craft.util.*;
+import com.google.common.collect.ImmutableList;
+import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Quaternionf;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+
+public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEntity>
+{
+	private static final ResourceLocation HIGHLIGHT_TEXTURE = ResourceLocation.fromNamespaceAndPath(Reference.MODID, "textures/tile/chess/highlight.png");
+	private static final ResourceLocation TILES_INFO_TEXTURE = ResourceLocation.fromNamespaceAndPath(Reference.MODID, "textures/tile/chess/chess_tiles_info.png");
+	private static final ResourceLocation PLATE_WHITE_TILES_TEXTURE = ResourceLocation.fromNamespaceAndPath(Reference.MODID, "textures/tile/chess/plate_white_tiles.png");
+	private static final ResourceLocation PLATE_BLACK_TILES_TEXTURE = ResourceLocation.fromNamespaceAndPath(Reference.MODID, "textures/tile/chess/plate_black_tiles.png");
+	public static final float CHESS_SCALE = 0.125F;
+	public static final float CHESS_PIECE_SCALE = 0.1F;
+	
+	// Dynamic Texture
+	private static final NativeImage image = new NativeImage(NativeImage.Format.RGBA, 1, 1, true);
+	private static final DynamicTexture texture = new DynamicTexture(image);
+	private static ResourceLocation resourceLocation = null;
+
+	// Shader Compat texture
+	public static final ResourceLocation SHADER_COMPAT_WHITE = ResourceLocation.fromNamespaceAndPath(Reference.MODID, "textures/tile/compat/full_white.png");
+
+	// Chess Models
+	private final ChessHighlightModel highlightModel;
+	private final ChessTilesInfoModel tilesInfoModel;
+	private final ChessBoardPlateModel chessBoardPlateModel;
+	final GhostModel ghostModel;
+	
+	// Lists
+	private final List<Integer> destinationCoordinates = new ArrayList<>();
+
+	int cachedIdx;
+
+	private static ChessTileEntityRenderer INSTANCE;
+
+	static
+	{
+		image.setPixelRGBA(0, 0, 16777215);
+		texture.upload();
+		resourceLocation = Minecraft.getInstance().getTextureManager().register("table_top_craft_dummy", texture);
+	}
+
+	public ChessTileEntityRenderer(BlockEntityRendererProvider.Context context)
+	{
+		highlightModel = new ChessHighlightModel(context.bakeLayer(ChessHighlightModel.CHESS_HIGHLIGHT_LAYER));
+		tilesInfoModel = new ChessTilesInfoModel(context.bakeLayer(ChessTilesInfoModel.CHESS_TILES_INFO_LAYER));
+		chessBoardPlateModel = new ChessBoardPlateModel(context.bakeLayer(ChessBoardPlateModel.CHESS_BOARD_PLATE_LAYER));
+		ghostModel = new GhostModel(context.bakeLayer(GhostModel.LAYER));
+
+		INSTANCE = this;
+	}
+
+	public static ChessTileEntityRenderer getInstance() {
+		return INSTANCE;
+	}
+
+	static Quaternionf YN_180 = Axis.YN.rotationDegrees(180F);
+	static Quaternionf YN_270 = Axis.YN.rotationDegrees(270F);
+	static Quaternionf YN_90 = Axis.YN.rotationDegrees(90F);
+	static Quaternionf XN_180 = Axis.XN.rotationDegrees(180F);
+
+	@Override
+	public void render(ChessBlockEntity tileEntityIn, float partialTicks, PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn)
+	{
+		boolean customPlate = tileEntityIn.getUseCustomPlate();
+		boolean showTileInfo = tileEntityIn.getShouldShowTileInfo();
+		boolean showCurrMoves = tileEntityIn.getShowAvailableMoves();
+		boolean showPrevMove = tileEntityIn.getShowPreviousMove();
+
+		if (!customPlate && !showTileInfo && !showCurrMoves && !showPrevMove)
+			return;
+
+		Board board;
+		Direction facing = Direction.NORTH;
+		if(tileEntityIn.hasLevel())
+		{
+			BlockState blockstate = tileEntityIn.getBlockState();
+			if(blockstate.getBlock() instanceof ChessBlock)
+				facing = blockstate.getValue(ChessBlock.FACING);
+		}
+
+		poseStack.pushPose(); // Chess Plate and Info
+		poseStack.translate(0.5D, 0.9D, 0.5D);
+		poseStack.scale(1.0F, -1.0F, -1.0F);
+		switch(facing)
+		{
+			default:
+			case NORTH:
+				poseStack.mulPose(YN_180);
+				break;
+			case SOUTH:
+				break;
+			case WEST:
+				poseStack.mulPose(YN_270);
+				break;
+			case EAST:
+				poseStack.mulPose(YN_90);
+		}
+		
+		// Renders the Custom Plate if needed
+		if(customPlate)
+			renderChessBoardPlate(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, tileEntityIn);
+		// Renders the Numbers and Letters around the Chess Block
+		if(showTileInfo)
+			renderTilesInfo(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, tileEntityIn);
+		poseStack.popPose(); // # Chess Plate and Info #
+
+		if(!(tileEntityIn.getBoard() != null &&
+				showCurrMoves || showPrevMove)
+		) return;
+
+		board = tileEntityIn.getBoard();
+
+		poseStack.pushPose(); // Master Rotation and Position
+		poseStack.translate(0.5D, 0.9D, 0.5D);
+		poseStack.scale(1.0F, -1.0F, -1.0F);
+		switch (facing)
+		{
+			default:
+			case NORTH:
+				poseStack.mulPose(YN_180);
+				break;
+			case SOUTH:
+				break;
+			case WEST:
+				poseStack.mulPose(YN_270);
+				break;
+			case EAST:
+				poseStack.mulPose(YN_90);
+		}
+
+		// Moves the Piece away from the center of the Board, onto the center of a tile
+		poseStack.translate(CHESS_SCALE / 2D, 0.0D, CHESS_SCALE / 2D);
+		// Moves the Piece to the first Tile on the Board
+		poseStack.translate(CHESS_SCALE * 3, 0.0D, CHESS_SCALE * -4);
+
+		int currentCoordinate = -1;
+		// This loop renders all Tile Information related stuff (Available Moves and Previous Moves)
+		// We do this so all pieces are rendered in order to avoid changing the GL State so much
+		for (int rank = 0; rank < BoardUtils.NUM_TILES_PER_ROW; rank++)
+		{
+			for (int column = 0; column < BoardUtils.NUM_TILES_PER_ROW; column++)
+			{
+				currentCoordinate++;
+				poseStack.pushPose(); // Tile Info Positioning
+				// Offsets the Tile Info that is about to be rendered to the current Tile
+				poseStack.translate(CHESS_SCALE * -column, 0.0D, CHESS_SCALE * rank);
+
+				// Render the Previous Move Info Tiles
+				if (showPrevMove)
+				{
+					if (tileEntityIn.getMoveLog().getMoves().size() > 0)
+					{
+						BaseMove lastMove = tileEntityIn.getMoveLog().getMoves().get(tileEntityIn.getMoveLog().getMoves().size() - 1);
+						for (BaseMove move : pieceLegalMoves(tileEntityIn))
+							destinationCoordinates.add(move.getDestinationCoordinate());
+						if (lastMove.getCurrentCoordinate() == currentCoordinate && (!destinationCoordinates.contains(lastMove.getCurrentCoordinate()) || !tileEntityIn.getShowAvailableMoves()))
+							renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, HighlightType.LAST_MADE_MOVE, tileEntityIn);
+						if (lastMove.getDestinationCoordinate() == currentCoordinate && (!destinationCoordinates.contains(lastMove.getDestinationCoordinate()) || !tileEntityIn.getShowAvailableMoves()))
+							renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, HighlightType.LAST_MADE_MOVE, tileEntityIn);
+						// We clear the list after rendering its contents
+						destinationCoordinates.clear();
+					}
+				}
+				// Handles caching
+				if(tileEntityIn.getHumanMovedPiece() != null && tileEntityIn.getHumanMovedPiece().getPieceColor() == tileEntityIn.getBoard().getCurrentChessPlayer().getPieceColor())
+				{
+					// If the move transitions havent been cached, we cache them
+					if(tileEntityIn.getCachedPiece() == null || !tileEntityIn.getCachedPiece().equals(tileEntityIn.getHumanMovedPiece()))
+					{
+						tileEntityIn.clearMoveTransitionsCache();
+						for (BaseMove move : pieceLegalMoves(tileEntityIn))
+						{
+							MoveTransition transition = board.getCurrentChessPlayer().makeMove(move);
+							// We add the move transition to the cache
+							tileEntityIn.addToMoveTransitionsCache(transition);
+						}
+						// After we are done caching the transitions we update the currently cached piece
+						tileEntityIn.setCachedPiece(tileEntityIn.getHumanMovedPiece());
+					}
+				}
+				// Render all the Available Moves Tiles
+				if (showCurrMoves)
+				{
+					for (int i = 0; i < pieceLegalMoves(tileEntityIn).size(); i++)
+					{
+						if(!tileEntityIn.getMoveTransitionsCache().isEmpty())
+						{
+							MoveTransition transition = tileEntityIn.getMoveTransitionsCache().get(i);
+							BaseMove move = transition.getMove();
+
+							if (move.getDestinationCoordinate() == currentCoordinate)
+							{
+								// We check if the Move is a Castling Move and if it is we render the Castling Highlight
+								if (move.isCastlingMove())
+								{
+									renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, HighlightType.CASTLE_MOVE, tileEntityIn);
+								}
+								else
+								{
+									// If it wasn't a Castling Move we check the other cases we want to cover
+									switch (transition.getMoveStatus())
+									{
+										case DONE -> renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, move.isAttack() ? HighlightType.ATTACK_MOVE : HighlightType.LEGAL_MOVE, tileEntityIn);
+										case LEAVES_PLAYER_IN_CHECK -> renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, HighlightType.LEAVES_PLAYER_IN_CHECK, tileEntityIn);
+									}
+								}
+							}
+						}
+					}
+				}
+				poseStack.popPose(); // # Tile Info Positioning #
+			}
+		}
+		poseStack.popPose(); // # Master Rotation and Position #
+	}
+
+	/**
+	 * @param chessBlockEntity - The ChessBlockEntity
+	 * @return - A Collection of legal Moves this Piece can perform
+	 */
+	private Collection<BaseMove> pieceLegalMoves(ChessBlockEntity chessBlockEntity)
+	{
+		if(chessBlockEntity.getHumanMovedPiece() != null && chessBlockEntity.getHumanMovedPiece().getPieceColor() == chessBlockEntity.getBoard().getCurrentChessPlayer().getPieceColor())
+		{
+			final List<BaseMove> pieceMoves = new ArrayList<>();
+			for(BaseMove move : chessBlockEntity.getBoard().getCurrentChessPlayer().getLegalMoves())
+			{
+				if(move.getMovedPiece() == chessBlockEntity.getHumanMovedPiece())
+				{
+					pieceMoves.add(move);
+				}
+			}
+			return ImmutableList.copyOf(pieceMoves);
+		}
+		return Collections.emptyList();
+	}
+	
+	private void renderHighlight(PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn, HighlightType highlightType, ChessBlockEntity chessBlockEntity)
+	{
+		VertexConsumer builderHighlight = bufferIn.getBuffer(TTCRenderTypes.getEmissiveTransluscent(HIGHLIGHT_TEXTURE, false));
+		poseStack.pushPose();
+		poseStack.translate(0, -1.345F, 0);
+		poseStack.scale(CHESS_PIECE_SCALE * 10, CHESS_PIECE_SCALE * 10, CHESS_PIECE_SCALE * 10);
+		poseStack.last().normal().rotationZYX(0F, 180F * Mth.DEG_TO_RAD, 0F);
+		switch(highlightType)
+		{
+		default:
+		case LEGAL_MOVE:
+			float R = NBTColorSaving.getRed(chessBlockEntity.getLegalMoveColor()) / 255F;
+			float G = NBTColorSaving.getGreen(chessBlockEntity.getLegalMoveColor()) / 255F;
+			float B = NBTColorSaving.getBlue(chessBlockEntity.getLegalMoveColor()) / 255F;
+			float A = NBTColorSaving.getAlpha(chessBlockEntity.getLegalMoveColor()) / 255F;
+			highlightModel.renderToBuffer(poseStack, builderHighlight, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(A, R, G, B));
+			break;
+		case LEAVES_PLAYER_IN_CHECK:
+			float R1 = NBTColorSaving.getRed(chessBlockEntity.getInvalidMoveColor()) / 255F;
+			float G1 = NBTColorSaving.getGreen(chessBlockEntity.getInvalidMoveColor()) / 255F;
+			float B1 = NBTColorSaving.getBlue(chessBlockEntity.getInvalidMoveColor()) / 255F;
+			float A1 = NBTColorSaving.getAlpha(chessBlockEntity.getInvalidMoveColor()) / 255F;
+			highlightModel.renderToBuffer(poseStack, builderHighlight, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(A1, R1, G1, B1));
+			break;
+		case CASTLE_MOVE:
+			float R2 = NBTColorSaving.getRed(chessBlockEntity.getCastleMoveColor()) / 255F;
+			float G2 = NBTColorSaving.getGreen(chessBlockEntity.getCastleMoveColor()) / 255F;
+			float B2 = NBTColorSaving.getBlue(chessBlockEntity.getCastleMoveColor()) / 255F;
+			float A2 = NBTColorSaving.getAlpha(chessBlockEntity.getCastleMoveColor()) / 255F;
+			highlightModel.renderToBuffer(poseStack, builderHighlight, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(A2, R2, G2, B2));
+			break;
+		case ATTACK_MOVE:
+			float R3 = NBTColorSaving.getRed(chessBlockEntity.getAttackMoveColor()) / 255F;
+			float G3 = NBTColorSaving.getGreen(chessBlockEntity.getAttackMoveColor()) / 255F;
+			float B3 = NBTColorSaving.getBlue(chessBlockEntity.getAttackMoveColor()) / 255F;
+			float A3 = NBTColorSaving.getAlpha(chessBlockEntity.getAttackMoveColor()) / 255F;
+			highlightModel.renderToBuffer(poseStack, builderHighlight, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(A3, R3, G3, B3));
+			break;
+		case LAST_MADE_MOVE:
+			float R4 = NBTColorSaving.getRed(chessBlockEntity.getPreviousMoveColor()) / 255F;
+			float G4 = NBTColorSaving.getGreen(chessBlockEntity.getPreviousMoveColor()) / 255F;
+			float B4 = NBTColorSaving.getBlue(chessBlockEntity.getPreviousMoveColor()) / 255F;
+			float A4 = NBTColorSaving.getAlpha(chessBlockEntity.getPreviousMoveColor()) / 255F;
+			highlightModel.renderToBuffer(poseStack, builderHighlight, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(A4, R4, G4, B4));
+		}
+		poseStack.popPose();
+	}
+	
+	private void renderTilesInfo(PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn, ChessBlockEntity chessBlockEntity)
+	{
+		VertexConsumer builderTilesInfo = bufferIn.getBuffer(TTCRenderTypes.getEmissiveTransluscent(TILES_INFO_TEXTURE, false));
+
+		float red = NBTColorSaving.getRed(chessBlockEntity.getTileInfoColor()) / 255F;
+		float green = NBTColorSaving.getGreen(chessBlockEntity.getTileInfoColor()) / 255F;
+		float blue = NBTColorSaving.getBlue(chessBlockEntity.getTileInfoColor()) / 255F;
+		
+		poseStack.pushPose();
+		poseStack.mulPose(YN_180);
+		poseStack.translate(0.0F, -1.32F, 0.0F);
+		poseStack.last().normal().rotationZYX(0F, 180F * Mth.DEG_TO_RAD, 0F);
+		tilesInfoModel.renderToBuffer(poseStack, builderTilesInfo, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(1.0F, red, green, blue));
+		poseStack.popPose();
+	}
+	
+	private void renderChessBoardPlate(PoseStack poseStack, MultiBufferSource bufferIn, int combinedLightIn, int combinedOverlayIn, ChessBlockEntity chessBlockEntity)
+	{	
+		float whiteR = NBTColorSaving.getRed(chessBlockEntity.getWhiteTilesColor()) / 255F;
+		float whiteG = NBTColorSaving.getGreen(chessBlockEntity.getWhiteTilesColor()) / 255F;
+		float whiteB = NBTColorSaving.getBlue(chessBlockEntity.getWhiteTilesColor()) / 255F;
+		float blackR = NBTColorSaving.getRed(chessBlockEntity.getBlackTilesColor()) / 255F;
+		float blackG = NBTColorSaving.getGreen(chessBlockEntity.getBlackTilesColor()) / 255F;
+		float blackB = NBTColorSaving.getBlue(chessBlockEntity.getBlackTilesColor()) / 255F;
+		
+		// this is gonna need a custom render type, most likely
+		VertexConsumer builderBoardPlateWhiteTiles = bufferIn.getBuffer(RenderType.entityCutout(PLATE_WHITE_TILES_TEXTURE));
+		poseStack.pushPose();
+		poseStack.mulPose(XN_180);
+		poseStack.mulPose(YN_270);
+		poseStack.translate(0.0F, -1.65D, 0.0F);
+		// TODO: for some reason, this does not change colors?
+		chessBoardPlateModel.renderToBuffer(poseStack, builderBoardPlateWhiteTiles, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(1.0F, whiteR, whiteG, whiteB));
+		poseStack.popPose();
+		VertexConsumer builderBoardPlateBlackTiles = bufferIn.getBuffer(RenderType.entityCutout(PLATE_BLACK_TILES_TEXTURE));
+		poseStack.pushPose();
+		poseStack.mulPose(XN_180);
+		poseStack.mulPose(YN_270);
+		poseStack.translate(0.0F, -1.65D, 0.0F);
+		chessBoardPlateModel.renderToBuffer(poseStack, builderBoardPlateBlackTiles, combinedLightIn, combinedOverlayIn, FastColor.ARGB32.colorFromFloat(1.0F, blackR, blackG, blackB));
+		poseStack.popPose();
+	}
+	
+	enum HighlightType
+	{
+		LEGAL_MOVE,
+		LEAVES_PLAYER_IN_CHECK,
+		CASTLE_MOVE,
+		ATTACK_MOVE,
+		LAST_MADE_MOVE
+	}
+
+	// NeoForge 1.21: render bounds come from the renderer (IBlockEntityRendererExtension), not the block entity.
+	@Override
+	public net.minecraft.world.phys.AABB getRenderBoundingBox(ChessBlockEntity blockEntity)
+	{
+		return blockEntity.getRenderBoundingBox();
+	}
+}

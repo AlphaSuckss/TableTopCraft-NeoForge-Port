@@ -1,0 +1,39 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.github.andrew0030.pandora_core.modules.instancer.mixin",
+  "plugin": "com.github.andrew0030.pandora_core.modules.instancer.MixinPluginInstancer",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "engine.EngineAttacher",
+    "render.access.ItemRendererMixin",
+    "render.attach.BlockEntityTypeMixin",
+    "render.attach.EntityTypeMixin",
+    "render.attach.GameRendererMixin",
+    "render.attach.ItemMixin",
+    "render.iris.ShadowPassMixin",
+    "render.iris.ShadowRendererMixin",
+    "render.item.AbstractContainerScreenMixin",
+    "render.item.GameRenderMixin",
+    "render.item.ItemRendererMixin",
+    "render.sodium.BuiltSectionMixin",
+    "render.sodium.ChunkBuilderMeshingTaskMixin",
+    "render.sodium.RenderSectionMixin",
+    "render.sodium.SectionBuilderMixin",
+    "render.sodium.SodiumRendererMixin",
+    "render.vanilla.CompilationResultMixin",
+    "render.vanilla.CompiledChunkMixin",
+    "render.vanilla.LevelRendererMixin",
+    "render.vanilla.RebuildTaskMixin",
+    "render.vanilla.SectionCompilerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
+}

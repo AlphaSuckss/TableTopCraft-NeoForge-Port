@@ -1,0 +1,12 @@
+// Throwaway: runs a client that loads only the built release jar(s) from prodtest/run/mods, like a player install.
+plugins { id 'net.neoforged.moddev' version '2.0.148' }
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run')
+            programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', '127.0.0.1:25641')
+        }
+    }
+}
