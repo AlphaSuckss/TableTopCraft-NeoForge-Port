@@ -87,12 +87,21 @@ public class NBTColorSaving
 	}
 
 	public static Integer getRGB(String tileInfoColor) {
-		String[] args = tileInfoColor.split("/");
-		return Color.pack(
-				Integer.parseInt(args[0]),
-				Integer.parseInt(args[1]),
-				Integer.parseInt(args[2]),
-				Integer.parseInt(args[3])
-		);
+		// Port: a malformed string (from a packet or edited NBT) gives opaque white instead of an exception.
+		try {
+			String[] args = tileInfoColor.split("/");
+			return Color.pack(
+					channel(args[0]),
+					channel(args[1]),
+					channel(args[2]),
+					channel(args[3])
+			);
+		} catch (RuntimeException e) {
+			return createWhiteColor();
+		}
+	}
+
+	private static int channel(String value) {
+		return Math.max(0, Math.min(255, Integer.parseInt(value.trim())));
 	}
 }

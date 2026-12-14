@@ -186,7 +186,9 @@ public class ChessPieceFigureBlock extends Block implements EntityBlock
                     String pieceColorText = Component.translatable("tooltip.table_top_craft.chess_piece_figure.piece_color").getString();
                     String colorDescriptionText = compoundtag.getString("PieceColor");
                     pieceColorText = pieceColorText.replaceAll("#c", "§");
-                    colorDescriptionText = colorDescriptionText.substring(0, colorDescriptionText.length() - 4);
+                    // Port: guard short (edited) strings; the last 4 characters are the "/255" alpha.
+                    if (colorDescriptionText.length() >= 4)
+                        colorDescriptionText = colorDescriptionText.substring(0, colorDescriptionText.length() - 4);
 
                     tooltip.add(Component.literal(pieceColorText + colorDescriptionText));
                 }

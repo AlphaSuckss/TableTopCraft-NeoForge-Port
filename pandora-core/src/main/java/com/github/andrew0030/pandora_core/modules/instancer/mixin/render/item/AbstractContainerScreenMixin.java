@@ -16,11 +16,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class AbstractContainerScreenMixin {
 	@Unique InstanceManager pandoraCore$manager;
 	@Unique InstancingEnvironment pandoraCore$env;
+	// Port: one manager shared by all container screens and reused every frame. Upstream made one per frame and its
+	// close() missed the buffers markFrame had parked, so open screens leaked native and GL buffers each frame.
+	@Unique private static InstanceManager pandoraCore$shared;
+	@Unique private static InstancingEnvironment pandoraCore$sharedEnv;
 	
 	@Inject(at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;hoveredSlot:Lnet/minecraft/world/inventory/Slot;", shift = At.Shift.AFTER, ordinal = 0), method = "render")
 	public void postHoveredSlot(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-		pandoraCore$manager = new InstanceManager();
-		pandoraCore$env = new ItemInstancingEnv(pandoraCore$manager);
+		if (pandoraCore$shared == null) {
+			pandoraCore$shared = new InstanceManager();
+			pandoraCore$sharedEnv = new ItemInstancingEnv(pandoraCore$shared);
+		}
+		pandoraCore$manager = pandoraCore$shared;
+		pandoraCore$env = pandoraCore$sharedEnv;
 		PaCoRenderState.ACTIVE_ENVIRONMENT = pandoraCore$env;
 		pandoraCore$manager.markFrame();
 	}
@@ -39,7 +47,7 @@ public class AbstractContainerScreenMixin {
 	@Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;renderLabels(Lnet/minecraft/client/gui/GuiGraphics;II)V", shift = At.Shift.BEFORE), method = "render")
 	public void preRenderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
 		pandoraCore$manager.drawFrame(pandoraCore$env);
-		pandoraCore$manager.close();
+		pandoraCore$manager.markFrame();
 		pandoraCore$manager = null;
 		pandoraCore$env = null;
 		PaCoRenderState.ACTIVE_ENVIRONMENT = null;

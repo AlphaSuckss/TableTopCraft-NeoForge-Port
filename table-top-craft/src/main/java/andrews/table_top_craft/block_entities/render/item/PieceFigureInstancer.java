@@ -43,6 +43,7 @@ public class PieceFigureInstancer extends InstancedItemRenderer
     private final ChessPieceFigureBlockEntity chessPieceFigureBlockEntity;
 
     private Color color = new Color(0, 0, 0);
+    private boolean loggedError;
 	
 	public PieceFigureInstancer(InstanceFormat format) {
 		super(format);
@@ -84,7 +85,7 @@ public class PieceFigureInstancer extends InstancedItemRenderer
 		try
 		{
 			// We get the Piece Type from the item, if there is none we just render a Pawn
-			CompoundTag compoundTag = TTCItemData.getBlockEntityData(itemStack);
+			CompoundTag compoundTag = TTCItemData.readBlockEntityData(itemStack); // Port: no copy per frame
 			// We get and set Piece Type
 			if(compoundTag != null && compoundTag.contains("PieceType", Tag.TAG_INT))
 				chessPieceFigureBlockEntity.setPieceType(compoundTag.getInt("PieceType"));
@@ -122,7 +123,12 @@ public class PieceFigureInstancer extends InstancedItemRenderer
 		}
 		catch (Exception e)
 		{
-			System.err.println(e.getMessage());
+			// Port: upstream printed every frame; log the first one only.
+			if (!loggedError)
+			{
+				loggedError = true;
+				org.slf4j.LoggerFactory.getLogger(PieceFigureInstancer.class).error("Could not render a chess piece figure item", e);
+			}
 		}
 	}
 	
@@ -132,6 +138,7 @@ public class PieceFigureInstancer extends InstancedItemRenderer
 		BasePiece.PieceModelSet set = BasePiece.PieceModelSet.get(blockEntity.getPieceSet());
 		if (set == null) return;
 		BasePiece.PieceType piece = BasePiece.PieceType.get(blockEntity.getPieceType());
+		if (piece == null) piece = BasePiece.PieceType.PAWN; // PieceType 0 = not picked yet
 		CollectiveBufferBuilder.MeshRange pawnBuffer = DrawScreenHelper.getBuffer(
 				set,
 				piece

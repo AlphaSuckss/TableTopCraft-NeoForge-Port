@@ -24,6 +24,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemRenderer.class)
 public class ItemRendererMixin {
 	@Unique private final ItemDrawData pandoraCore$data = new ItemDrawData();
+	// Port: one reused manager for items drawn outside an instancing environment (hotbar, hand, other GUIs).
+	// Upstream made a new one per item per frame, which allocated and freed native and GL buffers every time.
+	@Unique private static InstanceManager pandoraCore$immediate;
+	@Unique private static InstancingEnvironment pandoraCore$immediateEnv;
 	
 	@Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/model/BakedModel;isCustomRenderer()Z"), method = "render")
 	public void preCheckCustomRenderer(ItemStack itemStack, ItemDisplayContext displayContext, boolean leftHand, PoseStack poseStack, MultiBufferSource buffer, int combinedLight, int combinedOverlay, BakedModel model, CallbackInfo ci) {
@@ -40,8 +44,12 @@ public class ItemRendererMixin {
 		InstanceManager IMMEDIATE = null;
 		
 		if (env == null) {
-			IMMEDIATE = new InstanceManager();
-			env = new ItemInstancingEnv(IMMEDIATE);
+			if (pandoraCore$immediate == null) {
+				pandoraCore$immediate = new InstanceManager();
+				pandoraCore$immediateEnv = new ItemInstancingEnv(pandoraCore$immediate);
+			}
+			IMMEDIATE = pandoraCore$immediate;
+			env = pandoraCore$immediateEnv;
 		}
 		
 		poseStack.pushPose();
@@ -58,7 +66,7 @@ public class ItemRendererMixin {
 		
 		if (IMMEDIATE != null) {
 			IMMEDIATE.drawFrame(env);
-			IMMEDIATE.close();
+			IMMEDIATE.markFrame(); // keeps the buffers for the next item instead of freeing them
 		}
 	}
 }

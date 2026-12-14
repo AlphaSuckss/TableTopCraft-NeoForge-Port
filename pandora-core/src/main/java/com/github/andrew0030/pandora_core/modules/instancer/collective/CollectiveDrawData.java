@@ -159,5 +159,7 @@ public class CollectiveDrawData {
         for (InstanceData value : datas.values()) {
             value.writeInstance(0);
         }
+        // Port fix: forget last frame's ranges, so upload() only touches ranges written this frame.
+        written.clear();
     }
 }

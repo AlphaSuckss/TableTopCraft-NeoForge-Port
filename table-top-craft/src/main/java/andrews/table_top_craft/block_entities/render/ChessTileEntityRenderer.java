@@ -165,6 +165,19 @@ public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEn
 		// Moves the Piece to the first Tile on the Board
 		poseStack.translate(CHESS_SCALE * 3, 0.0D, CHESS_SCALE * -4);
 
+		// Port: the selected piece's legal moves once per frame (upstream rebuilt the list per tile and per loop step).
+		Collection<BaseMove> legalMoves = pieceLegalMoves(tileEntityIn);
+		// Handles caching. Port: also rebuilt when the board changed; the cache was kept across moves when the same
+		// piece was selected again, and the highlight loop then read past its end (client crash).
+		if(!legalMoves.isEmpty() && (tileEntityIn.getCachedPiece() == null || !tileEntityIn.getCachedPiece().equals(tileEntityIn.getHumanMovedPiece()) || tileEntityIn.cachedTransitionsBoard != board))
+		{
+			tileEntityIn.clearMoveTransitionsCache();
+			for (BaseMove move : legalMoves)
+				tileEntityIn.addToMoveTransitionsCache(board.getCurrentChessPlayer().makeMove(move));
+			tileEntityIn.setCachedPiece(tileEntityIn.getHumanMovedPiece());
+			tileEntityIn.cachedTransitionsBoard = board;
+		}
+
 		int currentCoordinate = -1;
 		// This loop renders all Tile Information related stuff (Available Moves and Previous Moves)
 		// We do this so all pieces are rendered in order to avoid changing the GL State so much
@@ -183,7 +196,7 @@ public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEn
 					if (tileEntityIn.getMoveLog().getMoves().size() > 0)
 					{
 						BaseMove lastMove = tileEntityIn.getMoveLog().getMoves().get(tileEntityIn.getMoveLog().getMoves().size() - 1);
-						for (BaseMove move : pieceLegalMoves(tileEntityIn))
+						for (BaseMove move : legalMoves)
 							destinationCoordinates.add(move.getDestinationCoordinate());
 						if (lastMove.getCurrentCoordinate() == currentCoordinate && (!destinationCoordinates.contains(lastMove.getCurrentCoordinate()) || !tileEntityIn.getShowAvailableMoves()))
 							renderHighlight(poseStack, bufferIn, combinedLightIn, combinedOverlayIn, HighlightType.LAST_MADE_MOVE, tileEntityIn);
@@ -193,31 +206,12 @@ public class ChessTileEntityRenderer implements BlockEntityRenderer<ChessBlockEn
 						destinationCoordinates.clear();
 					}
 				}
-				// Handles caching
-				if(tileEntityIn.getHumanMovedPiece() != null && tileEntityIn.getHumanMovedPiece().getPieceColor() == tileEntityIn.getBoard().getCurrentChessPlayer().getPieceColor())
-				{
-					// If the move transitions havent been cached, we cache them
-					if(tileEntityIn.getCachedPiece() == null || !tileEntityIn.getCachedPiece().equals(tileEntityIn.getHumanMovedPiece()))
-					{
-						tileEntityIn.clearMoveTransitionsCache();
-						for (BaseMove move : pieceLegalMoves(tileEntityIn))
-						{
-							MoveTransition transition = board.getCurrentChessPlayer().makeMove(move);
-							// We add the move transition to the cache
-							tileEntityIn.addToMoveTransitionsCache(transition);
-						}
-						// After we are done caching the transitions we update the currently cached piece
-						tileEntityIn.setCachedPiece(tileEntityIn.getHumanMovedPiece());
-					}
-				}
 				// Render all the Available Moves Tiles
-				if (showCurrMoves)
+				if (showCurrMoves && !legalMoves.isEmpty())
 				{
-					for (int i = 0; i < pieceLegalMoves(tileEntityIn).size(); i++)
+					for (MoveTransition transition : tileEntityIn.getMoveTransitionsCache())
 					{
-						if(!tileEntityIn.getMoveTransitionsCache().isEmpty())
 						{
-							MoveTransition transition = tileEntityIn.getMoveTransitionsCache().get(i);
 							BaseMove move = transition.getMove();
 
 							if (move.getDestinationCoordinate() == currentCoordinate)

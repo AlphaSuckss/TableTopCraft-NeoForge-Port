@@ -1,5 +1,7 @@
 package andrews.table_top_craft.network.server;
 
+import andrews.table_top_craft.util.PacketChecks;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -67,6 +69,7 @@ public class MessageServerSetColor implements CustomPacketPayload
 				if(player != null)
 				{
 					Level level = player.level();
+					if (!PacketChecks.canUse(player, chessPos)) return;
 					BlockEntity blockEntity = level.getBlockEntity(chessPos);
 					// We make sure the TileEntity is a ChessBlockEntity
 					if(blockEntity instanceof ChessBlockEntity chessBlockEntity)

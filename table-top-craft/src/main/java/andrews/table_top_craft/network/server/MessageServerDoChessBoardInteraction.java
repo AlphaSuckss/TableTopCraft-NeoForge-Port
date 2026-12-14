@@ -1,5 +1,7 @@
 package andrews.table_top_craft.network.server;
 
+import andrews.table_top_craft.util.PacketChecks;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -69,6 +71,7 @@ public class MessageServerDoChessBoardInteraction implements CustomPacketPayload
                 if(player != null)
                 {
                     Level level = player.level();
+                    if (!PacketChecks.canUse(player, pos)) return;
                     BlockEntity blockEntity = level.getBlockEntity(pos);
 
                     // We make sure the BlockEntity is a ChessBlockEntity
@@ -106,6 +109,9 @@ public class MessageServerDoChessBoardInteraction implements CustomPacketPayload
                             chessBlockEntity.setChanged();
                         }
 
+                        // Port: the server enforces what the client screen did: no moves while a promotion is open, and only real tiles.
+                        if(chessBlockEntity.getWaitingForPromotion() || tileCoordinate < 0 || tileCoordinate > 63)
+                            return;
                         BaseChessTile chessTile = chessBlockEntity.getBoard().getTile(tileCoordinate);
                         // Checks if a Tile has already been selected
                         if(chessBlockEntity.getSourceTile() == null)

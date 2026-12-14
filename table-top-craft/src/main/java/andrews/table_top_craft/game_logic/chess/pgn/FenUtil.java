@@ -374,6 +374,19 @@ public class FenUtil
 
     public static boolean isFENValid(String FEN)
     {
+        // Port: malformed input (for example a trailing '/') threw instead of returning false.
+        try
+        {
+            return isFENValidUnchecked(FEN);
+        }
+        catch (RuntimeException e)
+        {
+            return false;
+        }
+    }
+
+    private static boolean isFENValidUnchecked(String FEN)
+    {
         String[] FENInfo = FEN.split(" ");
         String[] boardTileInfo = FENInfo[0].split("/");
         int splitCounter = StringUtils.countMatches(FENInfo[0], "/");

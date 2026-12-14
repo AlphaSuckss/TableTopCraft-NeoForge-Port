@@ -173,6 +173,7 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	    lod = PieceLod.select(dx * dx + dy * dy + dz * dz, PIECE_HEIGHT);
 
 		Level level = (Level) ilevel;
+		recording = null; // in case an earlier call threw while recording
 	    
 	    GhostModel ghostModel = getInstance().ghostModel;
 	    ghostModel.updateAnimations(tileEntityIn, pct);

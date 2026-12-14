@@ -1,5 +1,7 @@
 package andrews.table_top_craft.network.server;
 
+import andrews.table_top_craft.util.PacketChecks;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -57,6 +59,8 @@ public class MessageServerPauseChessTimer implements CustomPacketPayload
                 if(player != null)
                 {
                     Level level = player.level();
+                    if (!PacketChecks.canUse(player, pos)) return;
+                    if (!(level.getBlockState(pos).getBlock() instanceof ChessTimerBlock)) return;
                     level.setBlock(pos, level.getBlockState(pos).setValue(ChessTimerBlock.PRESSED_BUTTON, ChessTimerBlock.PressedButton.NONE), 2);
                     NetworkUtil.playChesTimerSoundFromServer(level, pos, (byte) 0);
                 }
