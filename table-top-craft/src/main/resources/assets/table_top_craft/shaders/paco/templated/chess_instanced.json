@@ -1,0 +1,16 @@
+{
+	"template": {
+		"vanilla": "minecraft:shaders/core/rendertype_entity_solid",
+		"core": "table_top_craft:shaders/core/chess",
+		"iris": "entities_solid",
+		"optifine": "entities"
+	},
+	"transformer": {
+		"vsh": "table_top_craft:shaders/paco/templated/chess_instanced.vsh"
+	},
+	"instance_data": {
+		"ttc_Transform": "mat4",
+		"ttc_Color": "vec4",
+		"ttc_Lightmap": "ivec2"
+	}
+}

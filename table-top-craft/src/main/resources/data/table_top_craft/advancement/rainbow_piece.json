@@ -1,0 +1,37 @@
+{
+  "display": {
+    "title": {
+      "translate": "advancements.table_top_craft.rainbow_piece.title"
+    },
+    "description": {
+      "translate": "advancements.table_top_craft.rainbow_piece.description"
+    },
+    "icon": {
+      "id": "table_top_craft:chess_piece_figure",
+      "components": {
+        "minecraft:block_entity_data": "{id: \"table_top_craft:chess_piece_figure\", PieceSet: 1, PieceType: 6}",
+        "minecraft:custom_name": "{\"text\":\"andrew_\"}"
+      }
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "obtain_rainbow": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "table_top_craft:chess_piece_figure",
+            "components": {
+              "minecraft:custom_name": "{\"text\":\"andrew_\"}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "table_top_craft:the_hoarding_begins"
+}

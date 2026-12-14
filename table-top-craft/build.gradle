@@ -1,0 +1,119 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'com.gradleup.shadow' version '9.2.2'
+}
+
+version = "${ttc_version}+neoforge-${minecraft_version}"
+group = 'andrews.table_top_craft'
+base { archivesName = 'table-top-craft-neoforge-port' }
+
+neoForge {
+    version = project.neo_version
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+            programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', '127.0.0.1:25641')
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/server')
+            programArgument '--nogui'
+        }
+        configureEach {
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'table_top_craft'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+    mods {
+        pandora_core { sourceSet(project(':pandora-core').sourceSets.main) }
+        table_top_craft { sourceSet(sourceSets.main) }
+    }
+}
+
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+
+dependencies {
+    implementation project(':pandora-core')
+
+    shade "net.objecthunter:exp4j:${exp4j_version}"
+
+    // Dev runs: the libraries Pandora Core relocates into its jar, unrelocated here.
+    additionalRuntimeClasspath "net.objecthunter:exp4j:${exp4j_version}"
+    additionalRuntimeClasspath "io.github.ocelot:glsl-processor:${glsl_processor_version}"
+    additionalRuntimeClasspath name: 'glsl_parser-1.0'
+
+    compileOnly name: 'iris-neoforge-1.8.14-beta.1+mc1.21.1'
+    compileOnly name: 'sodium-mod-0.8.15'
+}
+
+// -Ptest_mods=iris (Sodium + Iris) or none: what the dev client loads from run/client/mods.
+def testMods = [iris: ['iris-neoforge-1.8.14-beta.1+mc1.21.1.jar', 'sodium-neoforge-0.8.15-mc1.21.1.jar']]
+def wanted = (project.findProperty('test_mods')?.toString()?.split(',')?.collect { it.trim() } ?: []) as Set
+def copyTestMods = tasks.register('copyClientTestMods') {
+    outputs.upToDateWhen { false }
+    doLast {
+        delete fileTree('run/client/mods') { include '*.jar' }
+        def jars = testMods.findAll { wanted.contains(it.key) }.collectMany { it.value }
+        if (jars) copy { from(rootProject.file('libs')) { include jars }; into 'run/client/mods' }
+    }
+}
+tasks.matching { it.name == 'runClient' }.configureEach { dependsOn copyTestMods }
+
+var modProperties = [
+        minecraft_version_range: minecraft_version_range,
+        neo_version_range      : neo_version_range,
+        loader_version_range   : loader_version_range,
+        version                : ttc_version,
+        paco_version           : paco_version,
+]
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    inputs.properties modProperties
+    expand modProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+shadowJar {
+    archiveClassifier = ''
+    configurations = [project.configurations.shade]
+    relocate 'net.objecthunter', 'andrews.table_top_craft.shadowed.objecthunter'
+    from(rootProject.file('LICENSE')) { rename { 'LICENSE_table_top_craft' } }
+}
+jar { archiveClassifier = 'slim' }
+// Pandora Core ships inside this jar as its own mod (NeoForge jar-in-jar). MDG's jarJar task sees two Pandora Core
+// artifacts with one name (shadow + slim), so the nested jar and its metadata are written here instead.
+def pacoJar = project(':pandora-core').tasks.named('shadowJar')
+def pacoVersion = project(':pandora-core').version.toString()
+def jarJarMeta = tasks.register('pandoraJarJarMetadata') {
+    def out = layout.buildDirectory.file('paco-jarjar/META-INF/jarjar/metadata.json')
+    inputs.property('version', pacoVersion)
+    outputs.file(out)
+    doLast {
+        def name = pacoJar.get().archiveFileName.get()
+        out.get().asFile.parentFile.mkdirs()
+        out.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: [[
+                identifier: [group: 'com.github.andrew0030.pandora_core', artifact: 'pandora-core-neoforge-port'],
+                version   : [range: "[${pacoVersion},)", artifactVersion: pacoVersion],
+                path      : "META-INF/jarjar/${name}",
+                isObfuscated: false
+        ]]]))
+    }
+}
+shadowJar {
+    dependsOn pacoJar, jarJarMeta
+    from(pacoJar) { into 'META-INF/jarjar' }
+    from(layout.buildDirectory.dir('paco-jarjar'))
+}
+assemble.dependsOn shadowJar

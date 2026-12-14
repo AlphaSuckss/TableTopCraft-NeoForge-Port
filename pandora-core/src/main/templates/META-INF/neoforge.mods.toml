@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="LGPL-3.0-only"
+issueTrackerURL="https://github.com/andrew0030/PandoraCore/issues"
+
+[[mods]]
+modId="pandora_core"
+version="${version}"
+displayName="Pandora Core (Unofficial NeoForge Port)"
+logoFile="pandora_core.png"
+authors="andrew0030, GiantLuigi4 (NeoForge 1.21.1 port by AlphaSucks)"
+credits="Original mod by andrew0030, rendering engine by GiantLuigi4. Artist: Apprentice Necromancer. Unofficial port: please report issues with this build to the port, not upstream."
+description='''Unofficial NeoForge 1.21.1 port of the parts of Pandora Core that Table Top Craft uses: the instancing renderer, the shader templater and fastlib. Ships inside Table Top Craft: NeoForge Port (Unofficial).'''
+
+[[mixins]]
+config="pandora_core.mixins.json"
+[[mixins]]
+config="pandora_core.instancer.mixins.json"
+[[mixins]]
+config="pandora_core.templater.mixins.json"
+[[mixins]]
+config="pandora_core.fastlib.mixins.json"
+
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"
+
+[[dependencies.pandora_core]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.pandora_core]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"

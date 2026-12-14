@@ -1,0 +1,22 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.github.andrew0030.pandora_core.modules.fastlib.mixin",
+  "plugin": "com.github.andrew0030.pandora_core.modules.fastlib.MixinPluginFastlib",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "render.iris.AdvancedShadowCullingFrustumMixin",
+    "render.iris.BoxCullerMixin",
+    "render.sodium.SimpleFrustumMixin",
+    "render.vanilla.FrustumMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
+}

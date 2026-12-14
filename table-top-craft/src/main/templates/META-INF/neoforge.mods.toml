@@ -1,0 +1,40 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="LGPL-3.0-only"
+issueTrackerURL="https://github.com/andrew0030/Table-Top-Craft/issues"
+
+[[mods]]
+modId="table_top_craft"
+version="${version}"
+displayName="Table Top Craft: NeoForge Port (Unofficial)"
+logoFile="logo.png"
+authors="andrew0030 (NeoForge 1.21.1 port by AlphaSucks)"
+credits="Original mod by andrew0030; rendering engine by GiantLuigi4. This is an unofficial port, not made or supported by andrew0030."
+description='''Playable table top games (Chess, Tic Tac Toe, Connect Four) for Minecraft. Unofficial NeoForge 1.21.1 port of Table Top Craft, using the Pandora Core instancing renderer.'''
+
+[[mixins]]
+config="table_top_craft.mixins.json"
+
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"
+
+[[dependencies.table_top_craft]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.table_top_craft]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.table_top_craft]]
+modId="pandora_core"
+type="required"
+versionRange="[${paco_version},)"
+ordering="AFTER"
+side="BOTH"
