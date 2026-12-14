@@ -14,6 +14,16 @@ public class PaCoRenderState {
 	private static ShaderCapability[] PREFERRED_CAPABILITIES = new ShaderCapability[0];
 	private static TemplateLoader PREFERRED_LOADER;
 	public static InstancingEnvironment ACTIVE_ENVIRONMENT;
+	private static boolean shadowPass;
+
+	/** Port addition: true while instanced renderers draw for a shader pack's shadow map, so they can pick cheaper meshes. */
+	public static boolean isShadowPass() {
+		return shadowPass;
+	}
+
+	public static void setShadowPass(boolean shadow) {
+		shadowPass = shadow;
+	}
 	
 	public static void setupUI() {
 		PREFERRED_CAPABILITIES = new ShaderCapability[]{

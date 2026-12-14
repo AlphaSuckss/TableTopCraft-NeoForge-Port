@@ -72,6 +72,10 @@ public class DrawScreenHelper {
         return CHESS_PIECE_MODEL.get(set, piece);
     }
 
+    public static CollectiveBufferBuilder.MeshRange getBuffer(PieceModelSet set, PieceType piece, int lod) {
+        return CHESS_PIECE_MODEL.get(set, piece, lod);
+    }
+
     public ChessPieceModels getChessModels() {
         return CHESS_PIECE_MODEL;
     }

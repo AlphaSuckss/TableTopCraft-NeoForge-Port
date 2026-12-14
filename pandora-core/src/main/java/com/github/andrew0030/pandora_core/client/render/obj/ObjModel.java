@@ -186,7 +186,8 @@ public record ObjModel(Vector3f[] v, Vec2[] vt, Vector3f[] vn, Face[] faces) {
         return new ObjModel(vArray, vtArray, vnArray, faces);
     }
 
-    private record Face(
+    // Port: package-private so MeshSimplifier can build models.
+    record Face(
             // coords
             int v1, int vt1, int vn1,
             // uvs

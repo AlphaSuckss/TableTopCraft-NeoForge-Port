@@ -12,6 +12,7 @@ import andrews.table_top_craft.game_logic.chess.board.tiles.BaseChessTile;
 import andrews.table_top_craft.game_logic.chess.pieces.BasePiece;
 import andrews.table_top_craft.objects.blocks.ChessBlock;
 import andrews.table_top_craft.util.*;
+import andrews.table_top_craft.util.instancing.PieceLod;
 import com.github.andrew0030.pandora_core.modules.fastlib.render.CullBox;
 import com.github.andrew0030.pandora_core.modules.instancer.instancing.InstanceData;
 import com.github.andrew0030.pandora_core.modules.instancer.instancing.engine.PacoInstancingLevel;
@@ -55,6 +56,8 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
     // Port: reused per piece instead of allocating one per piece per frame.
     private final Quaternionf quat = new Quaternionf();
     private boolean rootAtRest;
+    private int lod;
+    private static final double PIECE_HEIGHT = 0.17;
 	
 	CollectiveVBO vbo;
 	
@@ -165,6 +168,9 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 
         BasePiece.PieceModelSet boardSet = BasePiece.PieceModelSet.get(tileEntityIn.getPieceSet() + 1);
 	    if (boardSet == null) return;
+	    // Port: one detail level for the whole board, from the distance to its centre. Pieces are ~0.17 blocks tall.
+	    double dx = pos.getX() + 0.5 - vec3.x, dy = pos.getY() + 0.9 - vec3.y, dz = pos.getZ() + 0.5 - vec3.z;
+	    lod = PieceLod.select(dx * dx + dy * dy + dz * dz, PIECE_HEIGHT);
 
 		Level level = (Level) ilevel;
 	    
@@ -177,11 +183,6 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
         CollectiveDrawData batchDataStandard = batchData.buildBatch(ChessFigureInstancer.STANDARD_KEY);
         CollectiveDrawData batchDataLine = batchData.buildBatch(LINE_KEY);
 
-        int lightmapCoord = LightTexture.pack(
-                level.getBrightness(LightLayer.BLOCK, pos),
-                level.getBrightness(LightLayer.SKY, pos)
-        );
-
         boolean isWhiteInCheckmate = tileEntityIn.isWhiteCheckMate();
         boolean isBlackInCheckmate = tileEntityIn.isBlackCheckMate();
 
@@ -192,6 +193,29 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
                 facing = blockstate.getValue(ChessBlock.FACING);
         }
 		
+		// Port: while nothing on the board moves, the piece poses relative to the board block stay the same. They are
+		// recorded once (by running the code below with the block corner as the camera) and replayed every frame and
+		// pass with only the camera offset added, instead of rebuilding 32+ matrices per board twice a frame.
+		Vec3 camera = vec3;
+		boolean still = rootAtRest && atRest(ghostModel.selected) && atRest(ghostModel.moved) && atRest(ghostModel.affected)
+				&& tileEntityIn.moveState == null && !isWhiteInCheckmate && !isBlackInCheckmate
+				&& !(tileEntityIn.getSourceTile() != null && tileEntityIn.getHumanMovedPiece() != null);
+		if (still) {
+			int taken = tileEntityIn.getMoveLog().size();
+			if (tileEntityIn.pieceRenderCache instanceof PieceCache cache && cache.matches(board, facing, taken)) {
+				// Light changes on game ticks, so a still board looks it up once per tick, not twice per frame.
+				if (cache.lightTime != level.getGameTime()) {
+					cache.lightTime = level.getGameTime();
+					cache.light = packLight(level, pos);
+				}
+				replay(cache, tileEntityIn, pos, camera, boardSet, batchDataStandard, cache.light, dCache);
+				return;
+			}
+			recording = new PieceCache(board, facing, taken);
+			vec3 = new Vec3(pos.getX(), pos.getY(), pos.getZ());
+		}
+
+		int lightmapCoord = packLight(level, pos);
 		poseStack.translate(-vec3.x, -vec3.y, -vec3.z);
 
         poseStack.translate(
@@ -326,7 +350,78 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
         );
 
         poseStack.setIdentity();
+
+        if (recording != null) {
+            PieceCache cache = recording;
+            recording = null;
+            tileEntityIn.pieceRenderCache = cache;
+            replay(cache, tileEntityIn, pos, camera, boardSet, batchDataStandard, lightmapCoord, dCache);
+        }
     }
+
+    private static int packLight(Level level, BlockPos pos) {
+        return LightTexture.pack(level.getBrightness(LightLayer.BLOCK, pos), level.getBrightness(LightLayer.SKY, pos));
+    }
+
+    private static boolean atRest(net.minecraft.client.model.geom.ModelPart part) {
+        return part.x == 0 && part.y == 0 && part.z == 0 && part.xRot == 0 && part.yRot == 0 && part.zRot == 0
+                && part.xScale == 1 && part.yScale == 1 && part.zScale == 1;
+    }
+
+    private static final BasePiece.PieceType[] TYPES = BasePiece.PieceType.values();
+    private final Matrix4f replayPose = new Matrix4f();
+
+    private void replay(PieceCache cache, ChessBlockEntity be, BlockPos pos, Vec3 camera, BasePiece.PieceModelSet boardSet,
+                        CollectiveDrawData data, int light, InstanceData[] dCache) {
+        int white = be.getWhitePiecesColor();
+        int black = be.getBlackPiecesColor();
+        float wR = NBTColorSaving.getRed(white) / 255F, wG = NBTColorSaving.getGreen(white) / 255F, wB = NBTColorSaving.getBlue(white) / 255F;
+        float bR = NBTColorSaving.getRed(black) / 255F, bG = NBTColorSaving.getGreen(black) / 255F, bB = NBTColorSaving.getBlue(black) / 255F;
+        // The recorded poses are relative to the block corner; this moves them to the camera (pre-multiplied translation).
+        float ox = (float) (pos.getX() - camera.x), oy = (float) (pos.getY() - camera.y), oz = (float) (pos.getZ() - camera.z);
+        for (int i = 0; i < cache.count; i++) {
+            Matrix4f m = cache.poses[i];
+            replayPose.set(m).m30(m.m30() + ox).m31(m.m31() + oy).m32(m.m32() + oz);
+            renderPiece(replayPose, boardSet, TYPES[cache.types[i]], cache.whites[i] ? PieceColor.WHITE : PieceColor.BLACK,
+                    wR, wG, wB, bR, bG, bB, data, light, dCache);
+        }
+    }
+
+    /** The piece poses of a still board, relative to its block corner. */
+    private static final class PieceCache {
+        final Board board;
+        final Direction facing;
+        final int moveLogSize;
+        long lightTime = Long.MIN_VALUE;
+        int light;
+        int count;
+        byte[] types = new byte[48];
+        boolean[] whites = new boolean[48];
+        Matrix4f[] poses = new Matrix4f[48];
+
+        PieceCache(Board board, Direction facing, int moveLogSize) {
+            this.board = board;
+            this.facing = facing;
+            this.moveLogSize = moveLogSize;
+        }
+
+        boolean matches(Board board, Direction facing, int moveLogSize) {
+            return this.board == board && this.facing == facing && this.moveLogSize == moveLogSize;
+        }
+
+        void add(BasePiece.PieceType type, boolean white, Matrix4f pose) {
+            if (count == types.length) {
+                types = java.util.Arrays.copyOf(types, count * 2);
+                whites = java.util.Arrays.copyOf(whites, count * 2);
+                poses = java.util.Arrays.copyOf(poses, count * 2);
+            }
+            types[count] = (byte) type.ordinal();
+            whites[count] = white;
+            poses[count++] = new Matrix4f(pose);
+        }
+    }
+
+    private PieceCache recording;
 
     private final List<BasePiece> whiteTakenPieces = new ArrayList<>();
     private final List<BasePiece> blackTakenPieces = new ArrayList<>();
@@ -417,8 +512,12 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
             CollectiveDrawData data, int lightmapCoord,
             InstanceData[] dCache
     ) {
+        if (recording != null) {
+            recording.add(pieceType, pieceColor.isWhite(), pose);
+            return;
+        }
         CollectiveBufferBuilder.MeshRange range = DrawScreenHelper.getBuffer(
-                pieceSet, pieceType
+                pieceSet, pieceType, lod
         );
 
         if (range == null) return;

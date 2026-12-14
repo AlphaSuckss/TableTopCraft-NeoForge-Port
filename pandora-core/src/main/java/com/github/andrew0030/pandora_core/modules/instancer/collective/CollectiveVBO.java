@@ -67,7 +67,8 @@ public class CollectiveVBO extends InstancedVBO {
         for (Map.Entry<CollectiveBufferBuilder.MeshRange, Pair<InstanceData, Integer>> value : datas.entrySet()) {
 			
 	        instancesDrawn += value.getValue().getSecond();
-	        polygonsDrawn += ((value.getKey().end() - value.getKey().start()) / 3) * instancesDrawn;
+	        // Port fix: per mesh, its own instance count (this used the running total of all instances).
+	        polygonsDrawn += (long) ((value.getKey().end() - value.getKey().start()) / 3) * value.getValue().getSecond();
 			
             bindData(value.getValue().getFirst());
             GL33C.nglDrawElementsInstancedBaseVertex(

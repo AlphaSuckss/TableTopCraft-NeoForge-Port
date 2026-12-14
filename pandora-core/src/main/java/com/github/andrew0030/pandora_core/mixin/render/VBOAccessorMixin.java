@@ -14,6 +14,7 @@ public class VBOAccessorMixin implements IPaCoAccessibleVBO {
     @Shadow private VertexFormat.Mode mode;
     @Shadow @Final private VertexBuffer.Usage usage;
     @Shadow private int vertexBufferId;
+    @Shadow private VertexFormat.IndexType getIndexType() { throw new AssertionError(); }
 
     @Override
     public VertexFormat.Mode pandoraCore$mode() {
@@ -27,7 +28,10 @@ public class VBOAccessorMixin implements IPaCoAccessibleVBO {
 
     @Override
     public VertexFormat.IndexType pandoraCore$indexType() {
-        return indexType;
+        // Port fix: meshes without their own index buffer use the game's shared sequential one, which switches from
+        // 16 to 32 bit indices once anything needs enough of them. The field below only records the size at upload, so
+        // draws would read the shared buffer at the wrong width (pieces drawn as shards). Vanilla asks the shared buffer.
+        return getIndexType();
     }
 
     @Override
