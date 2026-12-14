@@ -3,7 +3,8 @@
 An unofficial port of [Table Top Craft](https://www.curseforge.com/minecraft/mc-mods/table-top-craft) to **NeoForge 1.21.1**,
 built on a port of the [Pandora Core](https://github.com/andrew0030/PandoraCore) instanced renderer.
 
-Table Top Craft and Pandora Core are made by **andrew0030**; the Pandora Core renderer is by **GiantLuigi4**.
+Table Top Craft and Pandora Core are made by **andrew0030**, with art by **ApprenticeNecromancer**; the Pandora Core
+renderer is by **GiantLuigi4**.
 This port is not made or supported by them. Please report problems with this port here, not to the original authors.
 
 ## What's in it
