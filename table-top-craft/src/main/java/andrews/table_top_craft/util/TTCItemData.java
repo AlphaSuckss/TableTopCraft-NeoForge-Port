@@ -18,4 +18,13 @@ public final class TTCItemData
         CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
         return data == null ? null : data.copyTag();
     }
+
+    /** The stored block entity data without copying it, for per-frame reads. Never modify the result. */
+    @Nullable
+    @SuppressWarnings("deprecation")
+    public static CompoundTag readBlockEntityData(ItemStack stack)
+    {
+        CustomData data = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        return data == null ? null : data.getUnsafe();
+    }
 }

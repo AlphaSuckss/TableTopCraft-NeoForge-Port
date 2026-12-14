@@ -1,5 +1,7 @@
 package andrews.table_top_craft.network.server;
 
+import andrews.table_top_craft.util.PacketChecks;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -63,9 +65,13 @@ public class MessageServerDoConnectFourInteraction implements CustomPacketPayloa
                 if(player != null)
                 {
                     Level level = player.level();
+                    if (!PacketChecks.canUse(player, pos)) return;
                     BlockEntity blockEntity = level.getBlockEntity(pos);
                     if(blockEntity instanceof ConnectFourBlockEntity connectFourBlockEntity)
                     {
+                        // Port: no moves once the game is won, and only real columns.
+                        if(column < 0 || column >= connectFourBlockEntity.getColumns().length || connectFourBlockEntity.hasFourInARow())
+                            return;
                         connectFourBlockEntity.addPieceToColumn(column);
                         level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 2);
                         connectFourBlockEntity.setChanged();

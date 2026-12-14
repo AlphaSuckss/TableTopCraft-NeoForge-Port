@@ -61,9 +61,10 @@ public class InstancedVBO extends AcceleratedVBO {
     }
 
 	public static long polygonsDrawn = 0;
-	public static int instancesDrawn = 0;
-	public static int drawCalls = 0;
-	public static int drawBatches = 0;
+	// Port: long, as they only reset while F3 is drawn and wrapped after a few minutes with F3 closed.
+	public static long instancesDrawn = 0;
+	public static long drawCalls = 0;
+	public static long drawBatches = 0;
 	
 	public static void writeF3(List<String> returnValue) {
 		returnValue.add("Instances: " + instancesDrawn);
@@ -82,7 +83,7 @@ public class InstancedVBO extends AcceleratedVBO {
         //       requires uniform injection to work though
         IPaCoAccessibleVBO accessibleVBO = (IPaCoAccessibleVBO) this;
 	    instancesDrawn += count;
-	    polygonsDrawn += (accessibleVBO.pandoraCore$indexCount() / 3) * count;
+	    polygonsDrawn += (long) (accessibleVBO.pandoraCore$indexCount() / 3) * count;
 		drawCalls++;
 		drawBatches++;
         GL31C.nglDrawElementsInstanced(

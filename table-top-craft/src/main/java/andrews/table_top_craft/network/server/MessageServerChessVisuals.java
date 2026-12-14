@@ -1,5 +1,7 @@
 package andrews.table_top_craft.network.server;
 
+import andrews.table_top_craft.util.PacketChecks;
+
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -62,6 +64,7 @@ public class MessageServerChessVisuals implements CustomPacketPayload
                 if (player != null)
                 {
                     Level level = player.level();
+                    if (!PacketChecks.canUse(player, pos)) return;
                     BlockEntity blockEntity = level.getBlockEntity(pos);
                     if (blockEntity instanceof ChessBlockEntity chessBlockEntity)
                     {

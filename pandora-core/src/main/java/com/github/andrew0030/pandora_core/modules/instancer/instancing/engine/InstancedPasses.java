@@ -119,9 +119,10 @@ public final class InstancedPasses {
         sections.accept((sectionBox, bes) -> {
             if (bes.isEmpty()) return;
             // Few block entities, or the whole section is in view: skip the per-block-entity frustum checks.
-            boolean whole = bes.size() < 4 || (vanillaFrustum
-                    ? pcFrustum.pandoraCore$containsAllCorners(BOX.set(sectionBox))
-                    : false);
+            // Port: only for the vanilla frustum. Iris' shadow frustums also cull block entities by its entity shadow
+            // distance, which the section box does not cover, so a section with 1-3 boards cast shadows past that
+            // distance while one with 4+ did not.
+            boolean whole = vanillaFrustum && (bes.size() < 4 || pcFrustum.pandoraCore$containsAllCorners(BOX.set(sectionBox)));
             for (BlockEntity be : bes) {
                 if (be.isRemoved()) continue;
                 InstancedBlockEntityRenderer renderer = ((BlockEntityTypeAttachments) be.getType()).pandoraCore$getInstancedRenderer();

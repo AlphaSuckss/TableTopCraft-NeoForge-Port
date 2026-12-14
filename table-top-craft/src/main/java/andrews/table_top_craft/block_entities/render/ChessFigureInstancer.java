@@ -61,6 +61,7 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
 	    BasePiece.PieceModelSet set = BasePiece.PieceModelSet.get(blockEntity.getPieceSet());
 	    if (set == null) return;
 	    BasePiece.PieceType piece = BasePiece.PieceType.get(blockEntity.getPieceType());
+	    if (piece == null) return; // 0 until the server has picked a type
 	    // Port: detail level from on-screen size. A figure is ~1.6 model units tall at 5/16 block per unit, times its scale.
 	    double dx = pos.getX() + 0.5 - camera.x, dy = pos.getY() + 0.5 - camera.y, dz = pos.getZ() + 0.5 - camera.z;
 	    double height = 1.6 * 0.3125 * (blockEntity.hasLevel() ? blockEntity.getPieceScale() : 1);

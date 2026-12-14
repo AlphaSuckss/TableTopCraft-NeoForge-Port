@@ -2,7 +2,9 @@ package com.github.andrew0030.pandora_core.client.render.obj;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.world.phys.Vec2;
 import org.joml.Vector3f;
 
@@ -45,15 +47,14 @@ public final class MeshSimplifier {
 
 		Work(ObjModel model) {
 			// Weld corners that share a position, so the mesh is connected across normal and UV seams.
-			Long2IntOpenHashMap ids = new Long2IntOpenHashMap();
-			ids.defaultReturnValue(-1);
+			java.util.HashMap<PosKey, Integer> ids = new java.util.HashMap<>();
 			Vector3f[] v = model.v();
 			int[] remap = new int[v.length];
 			double[] p = new double[v.length * 3];
 			int n = 0;
 			for (int i = 0; i < v.length; i++) {
-				long key = key(v[i]);
-				int id = ids.get(key);
+				PosKey key = key(v[i]);
+				int id = ids.getOrDefault(key, -1);
 				if (id < 0) {
 					id = n++;
 					ids.put(key, id);
@@ -124,10 +125,12 @@ public final class MeshSimplifier {
 		ObjModel run(int target) {
 			PriorityQueue<Edge> queue = new PriorityQueue<>();
 			int m = tris.length / 3;
+			// Every edge once, whatever direction its triangles wind it in (open and badly wound meshes included).
+			LongOpenHashSet queued = new LongOpenHashSet();
 			for (int i = 0; i < m; i++)
 				for (int k = 0; k < 3; k++) {
 					int a = tris[i * 3 + k], b = tris[i * 3 + (k + 1) % 3];
-					if (a < b) queue.add(edge(a, b));
+					if (a != b && queued.add(edgeKey(a, b))) queue.add(a < b ? edge(a, b) : edge(b, a));
 				}
 
 			while (aliveTris > target && !queue.isEmpty()) {
@@ -166,6 +169,21 @@ public final class MeshSimplifier {
 			int common = 0;
 			for (int x : na) if (nb.contains(x)) common++;
 			if (common != shared) return false;
+			// An inner edge between two outline vertices would join two parts of the outline into a bow-tie vertex.
+			if (shared >= 2 && isBoundary(a) && isBoundary(b)) return false;
+			// Two triangles that would become the same triangle (for example two faces of a tetrahedron) make a
+			// two-sided sliver; the vertex test above does not see them.
+			LongOpenHashSet farEdges = new LongOpenHashSet();
+			for (int ti : adj[a]) {
+				if (deadTri[ti]) continue;
+				long far = farEdge(ti, a, b);
+				if (far != -1) farEdges.add(far);
+			}
+			for (int ti : adj[b]) {
+				if (deadTri[ti]) continue;
+				long far = farEdge(ti, b, a);
+				if (far != -1 && farEdges.contains(far)) return false;
+			}
 
 			double[] before = new double[3], after = new double[3];
 			for (int end = 0; end < 2; end++) {
@@ -338,14 +356,44 @@ public final class MeshSimplifier {
 					+ q[7] * z * z + 2 * q[8] * z + q[9];
 		}
 
-		static long key(Vector3f v) {
-			long x = Math.round(v.x() * 1e5) & 0x1FFFFF, y = Math.round(v.y() * 1e5) & 0x1FFFFF, z = Math.round(v.z() * 1e5) & 0x1FFFFF;
-			return x | (y << 21) | (z << 42);
+		/** Positions quantized to 1e-5 units (a packed long key wrapped for coordinates past about 10 units). */
+		static PosKey key(Vector3f v) {
+			return new PosKey(Math.round(v.x() * 1e5), Math.round(v.y() * 1e5), Math.round(v.z() * 1e5));
+		}
+
+		/** The edge of the triangle opposite {@code v}, or -1 if the triangle also has {@code skip}. */
+		long farEdge(int ti, int v, int skip) {
+			int x = -1, y = -1;
+			for (int k = 0; k < 3; k++) {
+				int c = tris[ti * 3 + k];
+				if (c == skip) return -1;
+				if (c == v) continue;
+				if (x < 0) x = c;
+				else y = c;
+			}
+			return y < 0 ? -1 : edgeKey(x, y);
+		}
+
+		/** Whether a vertex lies on an open edge (an edge only one live triangle uses). */
+		boolean isBoundary(int v) {
+			Int2IntOpenHashMap uses = new Int2IntOpenHashMap();
+			for (int ti : adj[v]) {
+				if (deadTri[ti]) continue;
+				for (int k = 0; k < 3; k++) {
+					int c = tris[ti * 3 + k];
+					if (c != v) uses.addTo(c, 1);
+				}
+			}
+			for (int count : uses.values()) if (count == 1) return true;
+			return false;
 		}
 
 		static long edgeKey(int a, int b) {
 			return a < b ? ((long) a << 32) | b : ((long) b << 32) | a;
 		}
+	}
+
+	private record PosKey(long x, long y, long z) {
 	}
 
 	private record Edge(int a, int b, int va, int vb, double cost, double x, double y, double z) implements Comparable<Edge> {

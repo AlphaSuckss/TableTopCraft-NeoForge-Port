@@ -103,15 +103,16 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
      */
     private void loadFromNBT(CompoundTag compound)
     {
-        pieceType = compound.getInt("PieceType");
+        // Port: out-of-range values (edited NBT, /give) made every client that rendered the figure crash.
+        pieceType = validType(compound.getInt("PieceType"));
         if(compound.contains("RotateChessPieceFigure", Tag.TAG_INT))
             this.rotateChessPieceFigure = compound.getInt("RotateChessPieceFigure") != 0;
         if(compound.contains("PieceColor", Tag.TAG_STRING))
             this.pieceColor = NBTColorSaving.getRGB(compound.getString("PieceColor"));
         if(compound.contains("PieceSet", Tag.TAG_INT))
-            this.pieceSet = compound.getInt("PieceSet");
+            this.pieceSet = validSet(compound.getInt("PieceSet"));
         if(compound.contains("PieceScale", Tag.TAG_DOUBLE))
-            this.pieceScale = compound.getDouble("PieceScale");
+            this.pieceScale = validScale(compound.getDouble("PieceScale"));
         if(compound.contains("PieceName", Tag.TAG_STRING))
             this.name = compound.getString("PieceName");
     }
@@ -122,7 +123,7 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
         {
             // The check bellow makes sure a variant is only set server side, this way the first ticks during rendering (until synchronized)
             // the client variant will be 0 meaning it wont render anything. This is used to prevent visual glitches.
-            if(!this.level.isClientSide)
+            if(this.level != null && !this.level.isClientSide)
                 this.setPieceType(rand.nextInt(6) + 1);
         }
         return pieceType;
@@ -130,7 +131,7 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
 
     public void setPieceType(int type)
     {
-        pieceType = type;
+        pieceType = validType(type);
         setChanged();
     }
 
@@ -138,7 +139,7 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
     {
         if(pieceSet == 0)
         {
-            if(!this.level.isClientSide)
+            if(this.level != null && !this.level.isClientSide)
                 this.setPieceSet(rand.nextInt(3) + 1);
         }
         return pieceSet;
@@ -146,7 +147,7 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
 
     public void setPieceSet(int pieceSet)
     {
-        this.pieceSet = pieceSet;
+        this.pieceSet = validSet(pieceSet);
         setChanged();
     }
 
@@ -173,7 +174,27 @@ public class ChessPieceFigureBlockEntity extends BlockEntity
 
     public void setPieceScale(double pieceScale)
     {
-        this.pieceScale = pieceScale;
+        this.pieceScale = validScale(pieceScale);
+    }
+
+    /** 0 means "not picked yet" (the server picks one at random); 1-6 are the piece types. */
+    private static int validType(int type)
+    {
+        return type >= 0 && type <= 6 ? type : 1;
+    }
+
+    /** 0 means "not picked yet"; 1-3 are the piece sets. */
+    private static int validSet(int set)
+    {
+        return set >= 0 && set <= 3 ? set : 1;
+    }
+
+    /** The settings slider goes from 1 to 5; 0 means the default of 1. */
+    private static double validScale(double scale)
+    {
+        if (!Double.isFinite(scale) || scale == 0)
+            return 0;
+        return Math.max(1D, Math.min(5D, scale));
     }
 
     public double getPieceScale()

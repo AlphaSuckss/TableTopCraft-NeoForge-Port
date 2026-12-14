@@ -21,6 +21,12 @@ public class BatchData {
         for (CollectiveDrawData value : datas.values()) {
             value.close();
         }
+        // Port fix: markFrame parks every batch here, so most of the GL and native buffers live in this pool.
+        for (CollectiveDrawData value : inactiveData) {
+            value.close();
+        }
+        datas.clear();
+        inactiveData.clear();
     }
 
     protected CollectiveDrawData nextData() {
@@ -49,7 +55,7 @@ public class BatchData {
     public CollectiveDrawData buildBatch(BatchKey key, Supplier<CollectiveDrawData> datagen) {
         CollectiveDrawData data = datas.get(key);
         if (data == null) {
-            data = nextData();
+            data = nextData(datagen); // Port fix: the given supplier was ignored
             datas.put(key, data);
         }
         return data;

@@ -795,6 +795,9 @@ public class ChessBlockEntity extends AnimatedBlockEntity
 		this.cachedPiece = cachedPiece;
 	}
 
+	/** Port: the board the move transitions cache was built for; a move or sync makes a new Board. */
+	public Object cachedTransitionsBoard;
+
 	public List<MoveTransition> getMoveTransitionsCache()
 	{
 		return moveTransitionsCache;
