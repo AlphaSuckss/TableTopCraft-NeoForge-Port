@@ -44,8 +44,14 @@ public abstract class AnimatedEntityModel<E extends Entity> extends EntityModel<
     @Override
     public Optional<ModelPart> getAnyDescendantWithName(String name)
     {
-        if(name.equals(this.root().getName()))
-            return Optional.of(this.root());
-        return this.root().getAllParts().filter((part) -> part.hasChild(name)).findFirst().map((part1) -> part1.getChild(name));
+        // Port: the part tree is fixed once the model is baked, so each name is searched once. This used to stream over
+        // every part on every lookup, every frame, which made most of the renderer's garbage with many boards loaded.
+        return this.descendantCache.computeIfAbsent(name, key -> {
+            if(key.equals(this.root().getName()))
+                return Optional.of(this.root());
+            return this.root().getAllParts().filter((part) -> part.hasChild(key)).findFirst().map((part1) -> part1.getChild(key));
+        });
     }
+
+    private final java.util.Map<String, Optional<ModelPart>> descendantCache = new java.util.HashMap<>();
 }

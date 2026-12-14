@@ -203,8 +203,10 @@ public class MessageServerDoChessBoardInteraction implements CustomPacketPayload
                                 if(move.isEnPassantMove())
                                     if(!level.isClientSide)
                                         TTCCriteriaTriggers.MAKE_EN_PASSANT_MOVE.get().trigger(player);
-                                // If the Move was a CheckMateMove, we trigger the advancement
-                                if(chessBlockEntity.getBoard().getCurrentChessPlayer().isInCheckMate())
+                                // If the Move was a CheckMateMove, we trigger the advancement.
+                                // Port fix: with piece animations on, the block entity keeps the old board until the
+                                // animation ends, so the board the move produces is checked instead.
+                                if(transition.getTransitionBoard().getCurrentChessPlayer().isInCheckMate())
                                     if(!level.isClientSide)
                                         TTCCriteriaTriggers.MAKE_CHECK_MATE_MOVE.get().trigger(player);
                             }

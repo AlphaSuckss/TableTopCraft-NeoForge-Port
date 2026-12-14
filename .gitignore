@@ -8,8 +8,9 @@ out/
 
 # Dev runs
 **/run/
+**/run-server/
 run-*.log
 
-# Third-party jars used only to compile and test (Iris, Sodium, Euphoria Patcher). glsl_parser is upstream's and is kept.
-libs/*
-!libs/glsl_parser-1.0.jar
+# Only upstream's GLSL parser lives in libs/. Iris, Sodium and Euphoria Patches come from Maven.
+/libs/*
+!/libs/glsl_parser-1.0.jar

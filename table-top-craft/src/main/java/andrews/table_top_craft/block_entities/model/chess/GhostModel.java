@@ -24,6 +24,7 @@ public class GhostModel extends AnimatedBlockEntityModel
     public final AdvancedModelPart selected;
     public final AdvancedModelPart moved;
     public final AdvancedModelPart affected;
+    private ModelPart[] allParts;
 
     public GhostModel(ModelPart root)
     {
@@ -50,13 +51,22 @@ public class GhostModel extends AnimatedBlockEntityModel
     {
         if(blockEntity instanceof ChessBlockEntity animated)
         {
-            this.root.getAllParts().forEach(ModelPart::resetPose);
-            animated.lingeringStates.removeIf(state -> !state.isStarted());
-            animated.lingeringStates.forEach(state -> this.animate(state, animated.getTicksExisted() + partialTick, 1.0F));
-            this.animate(animated.selectedPieceState, animated.getTicksExisted() + partialTick, 1.0F);
-            this.animate(animated.placedState, animated.getTicksExisted() + partialTick, 1.0F);
+            // Port: runs for every board every frame, so the part list is cached and no lambdas are made.
+            if(this.allParts == null)
+                this.allParts = this.root.getAllParts().toArray(ModelPart[]::new);
+            for(ModelPart part : this.allParts)
+                part.resetPose();
+            float age = animated.getTicksExisted() + partialTick;
+            if(!animated.lingeringStates.isEmpty())
+            {
+                animated.lingeringStates.removeIf(state -> !state.isStarted());
+                for(var state : animated.lingeringStates)
+                    this.animate(state, age, 1.0F);
+            }
+            this.animate(animated.selectedPieceState, age, 1.0F);
+            this.animate(animated.placedState, age, 1.0F);
             if(animated.moveState != null)
-                this.animate(animated.moveState, animated.getTicksExisted() + partialTick, 1.0F);
+                this.animate(animated.moveState, age, 1.0F);
         }
     }
 

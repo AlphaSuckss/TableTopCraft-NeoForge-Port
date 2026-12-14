@@ -6,8 +6,9 @@ subprojects {
 
     repositories {
         mavenCentral()
-        maven { name = 'BlameJared'; url = 'https://maven.blamejared.com' }
-        flatDir { dirs rootProject.file('libs') }
+        maven { name = 'BlameJared'; url = 'https://maven.blamejared.com' } // glsl-processor
+        maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+        maven { name = 'CaffeineMC'; url = 'https://maven.caffeinemc.net/releases'; content { includeGroup 'net.caffeinemc' } }
     }
 
     tasks.withType(JavaCompile).configureEach {

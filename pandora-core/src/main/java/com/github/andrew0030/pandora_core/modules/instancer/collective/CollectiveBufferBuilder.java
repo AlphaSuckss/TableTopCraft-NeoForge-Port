@@ -125,5 +125,16 @@ public class CollectiveBufferBuilder implements VertexConsumer, AutoCloseable {
     }
 
     public record MeshRange(String name, int start, int end) {
+        // Port: one range is made per mesh, and ranges key the per-frame instance maps. Identity keeps those lookups from
+        // comparing the name strings for every instance written.
+        @Override
+        public boolean equals(Object o) {
+            return this == o;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(this);
+        }
     }
 }
