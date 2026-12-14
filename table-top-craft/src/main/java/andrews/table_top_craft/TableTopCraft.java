@@ -26,7 +26,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.config.ModConfig;
+import andrews.table_top_craft.config.TTCClientConfig;
+import andrews.table_top_craft.config.TTCConfigScreen;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -52,8 +56,9 @@ public class TableTopCraft
 		return Objects.requireNonNull(rendertypeSolidBlockEntityShader, "Attempted to call getSolidBlockEntityShader before shaders have finished loading.");
 	}
 
-	public TableTopCraft(IEventBus modEventBus)
+	public TableTopCraft(IEventBus modEventBus, ModContainer container)
 	{
+		container.registerConfig(ModConfig.Type.CLIENT, TTCClientConfig.SPEC);
 
 		TTCItems.ITEMS.register(modEventBus);
 		TTCBlocks.BLOCKS.register(modEventBus);
@@ -69,6 +74,7 @@ public class TableTopCraft
 		if (FMLEnvironment.dist == Dist.CLIENT)
 		{
 			DrawScreenHelper.setup();
+			TTCConfigScreen.register(container);
 			modEventBus.addListener(EventPriority.LOWEST, this::setupClient);
 			modEventBus.addListener(this::setupLayers);
 			modEventBus.addListener(this::registerShaders);
