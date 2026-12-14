@@ -3,6 +3,7 @@ plugins {
     id 'com.gradleup.shadow' version '9.2.2'
 }
 
+def paco = project(':pandora-core')
 version = "${ttc_version}+neoforge-${minecraft_version}"
 group = 'andrews.table_top_craft'
 base { archivesName = 'table-top-craft-neoforge-port' }
@@ -50,22 +51,24 @@ dependencies {
     // Dev runs: the libraries Pandora Core relocates into its jar, unrelocated here.
     additionalRuntimeClasspath "net.objecthunter:exp4j:${exp4j_version}"
     additionalRuntimeClasspath "io.github.ocelot:glsl-processor:${glsl_processor_version}"
-    additionalRuntimeClasspath name: 'glsl_parser-1.0'
+    additionalRuntimeClasspath files(rootProject.file('libs/glsl_parser-1.0.jar'))
 
-    compileOnly name: 'iris-neoforge-1.8.14-beta.1+mc1.21.1'
-    compileOnly name: 'sodium-mod-0.8.15'
+    compileOnly "maven.modrinth:iris:${iris_version}"
+    compileOnly "net.caffeinemc:sodium-neoforge-mod:${sodium_version}"
 }
 
-// -Ptest_mods=iris (Sodium + Iris) or none: what the dev client loads from run/client/mods.
-def testMods = [iris: ['iris-neoforge-1.8.14-beta.1+mc1.21.1.jar', 'sodium-neoforge-0.8.15-mc1.21.1.jar']]
+// -Ptest_mods=iris (Sodium + Iris), iris,euphoria (+ Euphoria Patches for Complementary) or nothing: the mods the dev
+// client loads from run/client/mods. Euphoria builds its patched pack from the Complementary zip in run/client/shaderpacks.
+def testModCoords = [
+        iris    : ["maven.modrinth:iris:${iris_version}", "maven.modrinth:sodium:${sodium_full_version}"],
+        euphoria: ["maven.modrinth:euphoria-patches:${euphoria_version}"],
+]
 def wanted = (project.findProperty('test_mods')?.toString()?.split(',')?.collect { it.trim() } ?: []) as Set
-def copyTestMods = tasks.register('copyClientTestMods') {
-    outputs.upToDateWhen { false }
-    doLast {
-        delete fileTree('run/client/mods') { include '*.jar' }
-        def jars = testMods.findAll { wanted.contains(it.key) }.collectMany { it.value }
-        if (jars) copy { from(rootProject.file('libs')) { include jars }; into 'run/client/mods' }
-    }
+configurations { clientTestMods { transitive = false } }
+dependencies { testModCoords.findAll { wanted.contains(it.key) }.each { _, coords -> coords.each { clientTestMods it } } }
+def copyTestMods = tasks.register('copyClientTestMods', Sync) {
+    from configurations.clientTestMods
+    into 'run/client/mods'
 }
 tasks.matching { it.name == 'runClient' }.configureEach { dependsOn copyTestMods }
 
@@ -94,8 +97,8 @@ shadowJar {
 jar { archiveClassifier = 'slim' }
 // Pandora Core ships inside this jar as its own mod (NeoForge jar-in-jar). MDG's jarJar task sees two Pandora Core
 // artifacts with one name (shadow + slim), so the nested jar and its metadata are written here instead.
-def pacoJar = project(':pandora-core').tasks.named('shadowJar')
-def pacoVersion = project(':pandora-core').version.toString()
+def pacoJar = paco.tasks.named('shadowJar')
+def pacoVersion = paco.version.toString()
 def jarJarMeta = tasks.register('pandoraJarJarMetadata') {
     def out = layout.buildDirectory.file('paco-jarjar/META-INF/jarjar/metadata.json')
     inputs.property('version', pacoVersion)

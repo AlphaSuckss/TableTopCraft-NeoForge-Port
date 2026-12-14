@@ -29,11 +29,11 @@ dependencies {
     shade "net.objecthunter:exp4j:${exp4j_version}"
     // Its ASM dependency is left out: NeoForge already ships ASM, and a second copy breaks module resolution.
     shade("io.github.ocelot:glsl-processor:${glsl_processor_version}") { exclude group: "org.ow2.asm" }
-    shade name: 'glsl_parser-1.0' // GiantLuigi4's slim GLSL parser (package tfc.glsl), from upstream's libs/
+    shade files(rootProject.file('libs/glsl_parser-1.0.jar')) // GiantLuigi4's slim GLSL parser (package tfc.glsl), from upstream's libs/
 
     // Optional compat: compiled against, never required.
-    compileOnly name: 'iris-neoforge-1.8.14-beta.1+mc1.21.1'
-    compileOnly name: 'sodium-mod-0.8.15'
+    compileOnly "maven.modrinth:iris:${iris_version}"
+    compileOnly "net.caffeinemc:sodium-neoforge-mod:${sodium_version}"
 
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
 }

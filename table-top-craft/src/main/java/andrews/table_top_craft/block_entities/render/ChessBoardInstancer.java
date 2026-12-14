@@ -52,6 +52,9 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
     private final PoseStack poseStack = new PoseStack();
     private final Matrix4f cpyPose = new Matrix4f();
     private final Matrix3f cpyNorm = new Matrix3f();
+    // Port: reused per piece instead of allocating one per piece per frame.
+    private final Quaternionf quat = new Quaternionf();
+    private boolean rootAtRest;
 	
 	CollectiveVBO vbo;
 	
@@ -88,26 +91,29 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
             poseStack.mulPose(Axis.ZN.rotationDegrees((float) Math.cos((Minecraft.getInstance().player.tickCount + pct) / 2.5) * 10));
         }
 
-        poseStack.translate(CHESS_SCALE * ghostModel.root.x * 0.5F, CHESS_SCALE * ghostModel.root.y * 0.5F, CHESS_SCALE * ghostModel.root.z * 0.5F);
-        if (AnimationHandler.getElapsedSeconds(tileEntityIn.placedState) > tileEntityIn.placedState.getInTime())
-            poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.root.zRot, ghostModel.root.yRot, ghostModel.root.xRot));
-        poseStack.scale(ghostModel.root.xScale, ghostModel.root.yScale, ghostModel.root.zScale);
+        // Port: the root part only moves while the board's place animation plays; skip it when it is at rest.
+        if (!rootAtRest) {
+            poseStack.translate(CHESS_SCALE * ghostModel.root.x * 0.5F, CHESS_SCALE * ghostModel.root.y * 0.5F, CHESS_SCALE * ghostModel.root.z * 0.5F);
+            if (AnimationHandler.getElapsedSeconds(tileEntityIn.placedState) > tileEntityIn.placedState.getInTime())
+                poseStack.mulPose(quat.rotationZYX(ghostModel.root.zRot, ghostModel.root.yRot, ghostModel.root.xRot));
+            poseStack.scale(ghostModel.root.xScale, ghostModel.root.yScale, ghostModel.root.zScale);
+        }
 
         if (currentCoordinate == tileEntityIn.selectedPiecePos) {
             poseStack.translate(CHESS_SCALE * ghostModel.selected.x * 0.5F, CHESS_SCALE * ghostModel.selected.y * 0.5F, CHESS_SCALE * ghostModel.selected.z * 0.5F);
-            poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.selected.zRot, ghostModel.selected.yRot, ghostModel.selected.xRot));
+            poseStack.mulPose(quat.rotationZYX(ghostModel.selected.zRot, ghostModel.selected.yRot, ghostModel.selected.xRot));
         }
 
         if (tileEntityIn.moveState != null) {
             // Moved chess piece
             if (tileEntityIn.currentCord == currentCoordinate) {
                 poseStack.translate(CHESS_SCALE * ghostModel.moved.x * 0.5F, CHESS_SCALE * ghostModel.moved.y * 0.5F, CHESS_SCALE * ghostModel.moved.z * 0.5F);
-                poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.moved.zRot, ghostModel.moved.yRot, ghostModel.moved.xRot));
+                poseStack.mulPose(quat.rotationZYX(ghostModel.moved.zRot, ghostModel.moved.yRot, ghostModel.moved.xRot));
             }
             // Affected chess piece
             if (tileEntityIn.destCord == currentCoordinate) {
                 poseStack.translate(CHESS_SCALE * ghostModel.affected.x * 0.5F, CHESS_SCALE * ghostModel.affected.y * 0.5F, CHESS_SCALE * ghostModel.affected.z * 0.5F);
-                poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
+                poseStack.mulPose(quat.rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
                 poseStack.scale(ghostModel.affected.xScale, ghostModel.affected.yScale, ghostModel.affected.zScale);
             }
             // White Castle Moves
@@ -115,14 +121,14 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
                 if (board.getTile(60).getPiece().getPieceType().isKing())
                     if ((tileEntityIn.destCord == 62 && currentCoordinate == 63) || (tileEntityIn.destCord == 58 && currentCoordinate == 56)) {
                         poseStack.translate(CHESS_SCALE * ghostModel.affected.x * 0.5F, CHESS_SCALE * ghostModel.affected.y * 0.5F, CHESS_SCALE * ghostModel.affected.z * 0.5F);
-                        poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
+                        poseStack.mulPose(quat.rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
                     }
             // Black Castle Moves
             if (tileEntityIn.currentCord == 4)
                 if (board.getTile(4).getPiece().getPieceType().isKing())
                     if ((tileEntityIn.destCord == 6 && currentCoordinate == 7) || (tileEntityIn.destCord == 2 && currentCoordinate == 0)) {
                         poseStack.translate(CHESS_SCALE * ghostModel.affected.x * 0.5F, CHESS_SCALE * ghostModel.affected.y * 0.5F, CHESS_SCALE * ghostModel.affected.z * 0.5F);
-                        poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
+                        poseStack.mulPose(quat.rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
                     }
 
             // White En Passant Move
@@ -131,7 +137,7 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
                     if (board.getTile(tileEntityIn.destCord).getPiece() == null)
                         if (currentCoordinate == tileEntityIn.destCord + 8) {
                             poseStack.translate(CHESS_SCALE * ghostModel.affected.x * 0.5F, CHESS_SCALE * ghostModel.affected.y * 0.5F, CHESS_SCALE * ghostModel.affected.z * 0.5F);
-                            poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
+                            poseStack.mulPose(quat.rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
                             poseStack.scale(ghostModel.affected.xScale, ghostModel.affected.yScale, ghostModel.affected.zScale);
                         }
             // Black En Passant Move
@@ -140,20 +146,22 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
                     if (board.getTile(tileEntityIn.destCord).getPiece() == null)
                         if (currentCoordinate == tileEntityIn.destCord - 8) {
                             poseStack.translate(CHESS_SCALE * ghostModel.affected.x * 0.5F, CHESS_SCALE * ghostModel.affected.y * 0.5F, CHESS_SCALE * ghostModel.affected.z * 0.5F);
-                            poseStack.mulPose((new Quaternionf()).rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
+                            poseStack.mulPose(quat.rotationZYX(ghostModel.affected.zRot, ghostModel.affected.yRot, ghostModel.affected.xRot));
                             poseStack.scale(ghostModel.affected.xScale, ghostModel.affected.yScale, ghostModel.affected.zScale);
                         }
         }
     }
 	
 	private static final int numTypes = BasePiece.PieceType.values().length;
+	private final InstanceData[] dCache = new InstanceData[numTypes];
 	
 	@Override
     public void render(PacoInstancingLevel ilevel, ChessBlockEntity tileEntityIn, BlockPos pos, BatchData batchData, float pct, Vec3 vec3) {
         Board board = tileEntityIn.getBoard();
         if (board == null) return;
 		
-		InstanceData[] dCache = new InstanceData[numTypes];
+		InstanceData[] dCache = this.dCache;
+		java.util.Arrays.fill(dCache, null);
 
         BasePiece.PieceModelSet boardSet = BasePiece.PieceModelSet.get(tileEntityIn.getPieceSet() + 1);
 	    if (boardSet == null) return;
@@ -162,6 +170,9 @@ public class ChessBoardInstancer extends InstancedBlockEntityRenderer<ChessBlock
 	    
 	    GhostModel ghostModel = getInstance().ghostModel;
 	    ghostModel.updateAnimations(tileEntityIn, pct);
+	    var root = ghostModel.root;
+	    rootAtRest = root.x == 0 && root.y == 0 && root.z == 0 && root.xRot == 0 && root.yRot == 0 && root.zRot == 0
+			    && root.xScale == 1 && root.yScale == 1 && root.zScale == 1;
 		
         CollectiveDrawData batchDataStandard = batchData.buildBatch(ChessFigureInstancer.STANDARD_KEY);
         CollectiveDrawData batchDataLine = batchData.buildBatch(LINE_KEY);

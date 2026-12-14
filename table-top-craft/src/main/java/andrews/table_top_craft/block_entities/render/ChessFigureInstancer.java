@@ -29,6 +29,8 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
 public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPieceFigureBlockEntity> {
+    private final Matrix4f matrix = new Matrix4f();
+    private final Quaternionf quat = new Quaternionf();
 	CollectiveVBO vbo;
 	
     public ChessFigureInstancer(InstanceFormat format, CollectiveVBO vbo) {
@@ -77,13 +79,13 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
             }
         }
 
-        Matrix4f matrix3f = new Matrix4f();
+        Matrix4f matrix3f = this.matrix.identity(); // Port: reused, not allocated per figure per frame
 		matrix3f.translate((float) -camera.x, (float) -camera.y, (float) -camera.z);
         matrix3f.translate(pos.getX() + 8 * 0.0625F, pos.getY() + 2 * 0.0625F, pos.getZ() + 8 * 0.0625F);
 
-        Quaternionf rotationQuat = Axis.YN.rotationDegrees(rotation * 22.5F);
+        Quaternionf rotationQuat = this.quat.rotationY((float) Math.toRadians(-rotation * 22.5F));
         if (blockEntity.getRotateChessPieceFigure())
-            rotationQuat.mul(Axis.YN.rotationDegrees(Minecraft.getInstance().player.tickCount + pct));
+            rotationQuat.rotateY((float) Math.toRadians(-(Minecraft.getInstance().player.tickCount + pct)));
 
         float scale = 0.0625F * 5;
         if (blockEntity.hasLevel())
@@ -91,7 +93,7 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
 
         matrix3f.scale(scale, scale, scale);
         if (blockEntity.getPieceName() != null && blockEntity.getPieceName().equals("Lyzantra")) {
-            rotationQuat.mul(Axis.ZN.rotationDegrees(180));
+            rotationQuat.rotateZ((float) Math.toRadians(-180));
 //            matrix3f.translate((float) 0.0D, (float) (-0.4D), (float) 0.0D);
             matrix3f.translate((float) 0.0D, (float) (1.75D), (float) 0.0D);
         }
