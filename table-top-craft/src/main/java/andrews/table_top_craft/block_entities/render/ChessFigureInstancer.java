@@ -1,5 +1,7 @@
 package andrews.table_top_craft.block_entities.render;
 
+import andrews.table_top_craft.util.instancing.PieceLod;
+
 import andrews.table_top_craft.block_entities.ChessPieceFigureBlockEntity;
 import andrews.table_top_craft.game_logic.chess.pieces.BasePiece;
 import andrews.table_top_craft.objects.blocks.ChessPieceFigureBlock;
@@ -59,9 +61,13 @@ public class ChessFigureInstancer extends InstancedBlockEntityRenderer<ChessPiec
 	    BasePiece.PieceModelSet set = BasePiece.PieceModelSet.get(blockEntity.getPieceSet());
 	    if (set == null) return;
 	    BasePiece.PieceType piece = BasePiece.PieceType.get(blockEntity.getPieceType());
+	    // Port: detail level from on-screen size. A figure is ~1.6 model units tall at 5/16 block per unit, times its scale.
+	    double dx = pos.getX() + 0.5 - camera.x, dy = pos.getY() + 0.5 - camera.y, dz = pos.getZ() + 0.5 - camera.z;
+	    double height = 1.6 * 0.3125 * (blockEntity.hasLevel() ? blockEntity.getPieceScale() : 1);
 	    CollectiveBufferBuilder.MeshRange pawnBuffer = DrawScreenHelper.getBuffer(
 			    set,
-			    piece
+			    piece,
+			    PieceLod.select(dx * dx + dy * dy + dz * dz, height)
 	    );
 	    // prevent the world from catching on fire
 	    if (pawnBuffer == null)

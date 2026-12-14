@@ -66,9 +66,14 @@ def testModCoords = [
 def wanted = (project.findProperty('test_mods')?.toString()?.split(',')?.collect { it.trim() } ?: []) as Set
 configurations { clientTestMods { transitive = false } }
 dependencies { testModCoords.findAll { wanted.contains(it.key) }.each { _, coords -> coords.each { clientTestMods it } } }
-def copyTestMods = tasks.register('copyClientTestMods', Sync) {
-    from configurations.clientTestMods
-    into 'run/client/mods'
+def copyTestMods = tasks.register('copyClientTestMods') {
+    // Not a Sync: Gradle skips a Sync with nothing to copy, which would leave the last run's mods in place.
+    def mods = configurations.clientTestMods
+    outputs.upToDateWhen { false }
+    doLast {
+        delete fileTree('run/client/mods') { include '*.jar' }
+        copy { from mods; into 'run/client/mods' }
+    }
 }
 tasks.matching { it.name == 'runClient' }.configureEach { dependsOn copyTestMods }
 

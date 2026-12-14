@@ -47,6 +47,8 @@ public class ChessBlockEntity extends AnimatedBlockEntity
 	public int selectedPiecePos;
 	public final AdvancedAnimationState placedState = new AdvancedAnimationState(new AtomicReference<>());
 	public long doingAnimationTimer;
+	/** Port: client render cache of the piece poses while the board is still (ChessBoardInstancer). Never saved. */
+	public Object pieceRenderCache;
 	public BaseMove move;
 	public MoveTransition transition;
 	public byte currentCord;
