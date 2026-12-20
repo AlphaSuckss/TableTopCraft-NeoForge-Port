@@ -86,31 +86,43 @@ public class VanillaTemplateLoader extends TemplateLoader implements VariableMap
 		});
 	}
 	
+	/** Starts recording: the next compiled source belongs to this core shader file. */
 	public static void activeFile(String source, String file) {
 		MOD = source;
 		ACTIVE = file;
 		SOURCE = new ArrayList<>();
+		BLOCKED = false;
 	}
 	
+	/**
+	 * Post effect shaders ({@code EffectInstance}) compile through the same method as core shaders, but never call
+	 * {@link #activeFile}. No file is active then, and their source has to be left alone.
+	 */
 	public static List<String> shaderSource(List<String> source) {
-		if (!BLOCKED) {
-			source = ShaderLoadHook.preSource(INSTANCE, source, ResourceLocation.fromNamespaceAndPath(MOD, ACTIVE));
+		if (!BLOCKED && MOD != null) {
+			ResourceLocation file = ResourceLocation.fromNamespaceAndPath(MOD, ACTIVE);
+			source = ShaderLoadHook.preSource(INSTANCE, source, file);
 			SOURCE.addAll(source);
-			source = ShaderLoadHook.postSource(INSTANCE, source, ResourceLocation.fromNamespaceAndPath(MOD, ACTIVE));
+			source = ShaderLoadHook.postSource(INSTANCE, source, file);
 		}
 		return source;
 	}
 	
 	static boolean forceLoad = false;
 	
+	/** Stores the recorded source and stops recording, so that later compiles aren't added to this file. */
 	public static void link() {
-		if (MOD != null)
+		if (!BLOCKED && MOD != null) {
 			sources.put(MOD, ACTIVE, new ReadOnlyList<>(SOURCE));
+			cancel();
+		}
 	}
 	
+	/** Stops recording without storing anything. */
 	public static void cancel() {
 		MOD = null;
 		ACTIVE = null;
+		SOURCE = new ArrayList<>();
 		BLOCKED = false;
 	}
 	

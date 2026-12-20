@@ -35,6 +35,12 @@ public class ShaderInstance_CacheSrc_CondBindableMixin implements IPaCoCondition
         }
     }
 
+    // An already compiled program is returned as it is, so nothing was recorded for it.
+    @Inject(at = @At("RETURN"), method = "getOrCreate")
+    private static void postGetOrCreate(ResourceProvider pResourceProvider, Program.Type pProgramType, String pName, CallbackInfoReturnable<Program> cir) {
+        VanillaTemplateLoader.cancel();
+    }
+
     @Inject(at = @At("HEAD"), method = "apply")
     public void preApply(CallbackInfo ci) {
         if (pandoraCore$disableBind) {
